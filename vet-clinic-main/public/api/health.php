@@ -40,14 +40,17 @@ try {
 // Verify critical columns as well as table existence. This catches incomplete or
 // outdated schema imports before a user encounters a broken feature.
 $requiredColumns = [
-    'users' => ['id','full_name','username','email','password_hash','role','status','auth_version','password_reset_token_hash','password_reset_expires'],
-    'pets' => ['id','name','owner_name','owner_email','photo_path'],
-    'appointments' => ['id','pet_id','veterinarian_id','appointment_date','appointment_time','purpose','status'],
-    'medical_reports' => ['id','appointment_id','pet_id','veterinarian_id','diagnosis','symptoms','treatment','updated_at'],
+    'users' => ['id','full_name','username','email','phone','address','avatar_path','password_hash','role','status','auth_version','password_reset_token_hash','password_reset_expires'],
+    'pets' => ['id','name','species','breed','owner_name','owner_email','owner_phone','address','age','gender','notes','photo_path','created_by','created_at'],
+    'appointments' => ['id','pet_id','veterinarian_id','appointment_date','appointment_time','purpose','status','notes','cancelled_by','created_at'],
+    'medical_reports' => ['id','appointment_id','pet_id','veterinarian_id','diagnosis','symptoms','observations','treatment','medication','recommendations','follow_up_date','created_at','updated_at'],
     'medical_report_history' => ['id','report_id','report_snapshot','revision_at'],
-    'adoption_records' => ['id','pet_name','status','photo_path'],
+    'adoption_records' => ['id','pet_name','species','breed','age','gender','health_status','status','reason','adopter_name','adopted_at','photo_path','created_at'],
     'adoption_applications' => ['id','adoption_id','user_id','status','reviewed_by'],
     'notifications' => ['id','user_id','appointment_id','type','title','message','is_read','created_at'],
+    'vaccinations' => ['id','pet_id','vaccine','date_given','next_due','veterinarian_id','notes','created_at'],
+    'clinic_settings' => ['id','clinic_name','email','phone','address','updated_at'],
+    'clinic_closures' => ['id','closure_date','start_time','end_time','type','reason','created_by','created_at'],
     'photo_cleanup_queue' => ['id','object_path','attempts','updated_at'],
     'auth_rate_limits' => ['bucket_key','window_started_at','attempts'],
     'php_sessions' => ['id','data','updated_at']
