@@ -653,7 +653,7 @@ function apptActions(a) {
   const isVet = state.account?.role === 'Veterinarian' && Number(a.veterinarianId) === Number(state.account.id);
   const report = isVet && a.status === 'In Progress' ? b('medical-report', '🩺 Medical Report', 'ghost') : '';
   if (a.status === "Pending") return isVet ? '<small>Awaiting clinic confirmation</small>' : b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost");
-  if (a.status === "Confirmed") return isVet ? b("start-appointment", "▶ Start", "ghost") : b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "Confirmed") return isVet ? b("start-appointment", "▶ Start", "ghost") : state.account?.role === "Veterinarian" ? '<small>Assigned to another veterinarian</small>' : b("reschedule-appointment", "🔄 Reschedule", "ghost");
   if (a.status === "In Progress") return report || '<small>Visit in progress with assigned veterinarian</small>';
   return report || `<small>Clinic action: ${esc(a.status)}</small>`;
 }
@@ -1573,7 +1573,6 @@ function act(a, k, i) {
   else if (a === 'avail-del') { if (confirm('Remove this closure? Owners will be able to book that time again.')) availRequest('delete', { id: i }).then((r) => { state.avail = null; state.availError = ''; state.holi = null; pAvail(); toast(r.message); }).catch((e) => alert(e.message)); }
   else if (a === 'start-appointment') { updateAppointmentStatus(i, 'In Progress').catch(e => alert(e.message)); }
   else if (a === 'medical-report') { openMedicalReport(i); }
-  else if (a === 'complete-appointment') { if (confirm('Mark this appointment as completed?')) updateAppointmentStatus(i, 'Completed').catch(e => alert(e.message)); }
   else if (a === 'reschedule-appointment') { openReschedule(i); }
   else if (a === 'owner-retry') { loadOwnerData().then(renderOwnerDashboard); }
   else if (a === 'reload-users') { state.usersLoading = false; render(); }
