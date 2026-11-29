@@ -1,6 +1,6 @@
 # VETCARE password recovery and security setup
 
-This change keeps the existing PHP API, PostgreSQL database, PHP session handling, and custom users table. It does not switch authentication to Supabase Auth or change registration approval behavior.
+This change keeps the existing PHP API, PostgreSQL database, PHP session handling, and custom users table. It does not switch authentication to Supabase Auth. Public Pet Owner registrations are created as Inactive and require administrator approval before sign-in.
 
 ## Required Vercel environment variables
 
