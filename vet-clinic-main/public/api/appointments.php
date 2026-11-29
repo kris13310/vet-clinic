@@ -77,7 +77,7 @@ try {
     /* ---------- Change status: Approve (Confirmed), Reject (Cancelled), In Progress, Completed ---------- */
     if ($action === 'status') {
         $status = (string)($input['status'] ?? '');
-        if (!$id || !in_array($status, ['Confirmed','Cancelled','In Progress','Completed'], true)) appt_reply(422, ['success'=>false,'message'=>'Invalid appointment or status.']);
+        if (!$id || !in_array($status, ['Confirmed','Cancelled','In Progress'], true)) appt_reply(422, ['success'=>false,'message'=>'Invalid appointment or status.']);
 
         $result = with_slot_lock($pdo, function () use ($pdo, $id, $status, $role, $uid) {
             $cur = $pdo->prepare('SELECT id, veterinarian_id, status, appointment_date, appointment_time FROM appointments WHERE id=? FOR UPDATE');
@@ -95,7 +95,7 @@ try {
             $allowedTransitions = [
                 'Pending' => ['Confirmed', 'Cancelled'],
                 'Confirmed' => ['In Progress', 'Cancelled'],
-                'In Progress' => ['Completed'],
+                'In Progress' => [],
                 'Cancelled' => [],
                 'Completed' => [],
             ];
@@ -110,19 +110,10 @@ try {
                 $assignedVet->execute([$uid]);
                 if (!$assignedVet->fetchColumn()) return [409, 'Your veterinarian account is not active. Ask the administrator to activate it before starting visits.'];
             }
-            if ($status === 'Completed') {
-                if ($role !== 'Veterinarian' || (int)$row['veterinarian_id'] !== $uid) {
-                    return [403, 'Only the veterinarian assigned to this appointment can complete it.'];
-                }
-                $report = $pdo->prepare('SELECT 1 FROM medical_reports WHERE appointment_id=? AND veterinarian_id=?');
-                $report->execute([$id, $uid]);
-                if (!$report->fetchColumn()) return [409, 'Submit the assigned veterinarian medical report before completing this appointment.'];
-            }
             $pdo->prepare('UPDATE appointments SET status=?, cancelled_by=? WHERE id=?')->execute([$status, $status === 'Cancelled' ? 'Clinic' : null, $id]);
 
             if ($status === 'Confirmed')      notify_appointment_owner($pdo, $id, 'approved',  'Appointment approved',  'Good news! Your appointment for {pet} on {date} at {time} has been approved.');
             elseif ($status === 'Cancelled')  notify_appointment_owner($pdo, $id, 'rejected',  'Appointment rejected',  'Sorry, your appointment request for {pet} on {date} at {time} could not be accepted. Please book another date or time.');
-            elseif ($status === 'Completed')  notify_appointment_owner($pdo, $id, 'completed', 'Appointment completed', 'Your appointment for {pet} on {date} at {time} is completed. Thank you for visiting the clinic!');
             return [200, 'Appointment status updated.'];
         });
         appt_reply($result[0], ['success'=>$result[0] === 200, 'message'=>$result[1]]);
