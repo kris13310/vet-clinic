@@ -132,7 +132,7 @@ try {
         if (mb_strlen($name) > 120 || mb_strlen($phone) > 40 || mb_strlen($address) > 255 || mb_strlen($message) > 2000) owner_reply(422, ['success'=>false,'message'=>'One or more application fields are too long.']);
         $pdo->beginTransaction();
         try {
-            $pet = $pdo->prepare("SELECT pet_name FROM adoption_records WHERE id=? AND status IN ('Available','Pending') FOR UPDATE");
+            $pet = $pdo->prepare("SELECT pet_name FROM adoption_records WHERE id=? AND status IN ('Available','Pending','Returned') FOR UPDATE");
             $pet->execute([$adoptionId]); $listed = $pet->fetch();
             if (!$listed) { $pdo->rollBack(); owner_reply(409, ['success'=>false,'message'=>'This pet is no longer available for adoption.']); }
             $exists = $pdo->prepare("SELECT id FROM adoption_applications WHERE adoption_id=? AND user_id=? AND status='Pending'");
