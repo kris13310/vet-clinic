@@ -222,6 +222,7 @@ CREATE TABLE IF NOT EXISTS photo_cleanup_queue (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS photo_cleanup_queue_created_at_idx ON photo_cleanup_queue (created_at);
+CREATE INDEX IF NOT EXISTS photo_cleanup_queue_retry_idx ON photo_cleanup_queue (updated_at, created_at);
 ALTER TABLE photo_cleanup_queue ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE photo_cleanup_queue FROM anon, authenticated;
 
