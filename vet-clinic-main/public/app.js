@@ -1452,19 +1452,32 @@ function form(k, i) {
   );
   if (k === "pets" || k === "adoption") {
     const file = $("#pp-file", m), prev = $("#pp-prev", m), frm = $("form", m);
+    let previewObjectUrl = null;
+    const clearPhotoPreview = () => { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } };
+    const closeModal = m.close;
+    m.close = () => { clearPhotoPreview(); closeModal(); };
+    m.clearPhotoPreview = clearPhotoPreview;
     $("#pp-choose", m).onclick = () => file.click();
     const rmv = $("#pp-remove", m);
-    if (rmv) rmv.onclick = () => { file.value = ""; frm.elements.remove_photo.value = "1"; prev.innerHTML = tile(r.species, 0); rmv.remove(); };
+    if (rmv) rmv.onclick = () => { clearPhotoPreview(); file.value = ""; frm.elements.remove_photo.value = "1"; prev.innerHTML = tile(r.species, 0); rmv.remove(); };
     file.onchange = async () => {
-      const f = file.files[0]; if (!f) return;
-      if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { file.value = ""; return ($("#ferr", m).textContent = "Only JPG, PNG or WebP pictures are allowed."); }
-      if (f.size > 2 * 1024 * 1024) { file.value = ""; return ($("#ferr", m).textContent = "That picture is larger than 2 MB."); }
+      const selected = file.files[0]; if (!selected) return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) { file.value = ""; return ($("#ferr", m).textContent = "Only JPG, PNG or WebP pictures are allowed."); }
+      if (selected.size > 2 * 1024 * 1024) { file.value = ""; return ($("#ferr", m).textContent = "That picture is larger than 2 MB."); }
       $("#ferr", m).textContent = "Opening picture editor…";
-      const cropped = await cropPetImage(f);
-      if (!cropped) { file.value = ""; $("#ferr", m).textContent = "Picture editing cancelled."; return; }
-      const transfer = new DataTransfer(); transfer.items.add(cropped); file.files = transfer.files;
-      $("#ferr", m).textContent = ""; frm.elements.remove_photo.value = "0";
-      prev.innerHTML = `<span class="tile has-img"><img src="${URL.createObjectURL(cropped)}" alt=""></span>`;
+      try {
+        const cropped = await cropPetImage(selected);
+        if (!cropped) { file.value = ""; $("#ferr", m).textContent = "Picture editing cancelled."; return; }
+        if (typeof DataTransfer === "undefined") throw new Error("Your browser cannot attach the edited picture. Please update your browser.");
+        const transfer = new DataTransfer(); transfer.items.add(cropped); file.files = transfer.files;
+        if (!file.files || !file.files.length) throw new Error("The edited picture could not be attached. Please choose it again.");
+        clearPhotoPreview(); previewObjectUrl = URL.createObjectURL(cropped);
+        $("#ferr", m).textContent = ""; frm.elements.remove_photo.value = "0";
+        prev.innerHTML = `<span class="tile has-img"><img src="${previewObjectUrl}" alt="Selected picture"></span>`;
+      } catch (error) {
+        file.value = "";
+        $("#ferr", m).textContent = error.message || "Could not open the picture editor.";
+      }
     };
   }
   $("form", m).onsubmit = async (e) => {
@@ -1482,6 +1495,7 @@ function form(k, i) {
     if (typeof window.showAppLoading === 'function') window.showAppLoading(edit ? 'Saving your changes…' : 'Creating your record…');
     try {
       const res = await saveRecord(k, v, edit ? D[k][i] : null, submittedFormData);
+      m.clearPhotoPreview?.();
       m.remove();
       await reloadAfter(k);
       showSaveSuccess(res.message || (edit ? "Changes saved." : "Record added."));
