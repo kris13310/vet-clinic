@@ -1098,3 +1098,240 @@ html.theme-dark .ov-bellpanel { background: #29342e; color: #dce5df; border-colo
   border-color: #35483c;
   box-shadow: none;
 }
+
+
+/* My Pets page: refreshed companion cards and page heading */
+.ov-app .ov-pets-intro {
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+  padding: 24px 26px;
+  border: 1px solid #dcebe2;
+  border-radius: 18px;
+  background: linear-gradient(115deg, #f0f8f2 0%, #fbfdfb 72%);
+}
+.ov-app .ov-pets-intro h2 { margin-top: 5px; }
+.ov-app .ov-pets-intro p { margin-top: 6px; }
+.ov-app .ov-pets-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 13px;
+  padding: 5px 11px;
+  border: 1px solid #cfe5d6;
+  border-radius: 30px;
+  background: #e4f3e8;
+  color: #246b50;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ov-app .ov-pets-add { flex: 0 0 auto; min-width: 128px; }
+.ov-app .ov-petgrid { gap: 22px; }
+.ov-app .ov-pet-redesign {
+  border: 1px solid #e0ebe4;
+  border-radius: 20px;
+  box-shadow: 0 5px 20px rgba(26, 67, 45, .07);
+}
+.ov-app .ov-pet-redesign:hover {
+  transform: translateY(-3px);
+  border-color: #c6dfce;
+  box-shadow: 0 14px 30px rgba(26, 67, 45, .12);
+}
+.ov-app .ov-pet-cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, #e7f2e9, #d8e9de);
+}
+.ov-app .ov-pet-cover .ov-pimg {
+  border: 0;
+  border-radius: 0;
+}
+.ov-app .ov-pet-cover::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(14, 39, 27, .32));
+}
+.ov-app .ov-pet-cover .ov-pill {
+  z-index: 1;
+  top: 14px;
+  left: 14px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255,255,255,.65);
+  background: rgba(255,255,255,.94);
+  color: #24543d;
+  font-size: 12px;
+}
+.ov-app .ov-pet-cover-label {
+  position: absolute;
+  z-index: 1;
+  right: 16px;
+  bottom: 13px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+.ov-app .ov-pet-redesign-body {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px 21px 17px;
+}
+.ov-app .ov-pet-identity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.ov-app .ov-pet-identity > div { min-width: 0; }
+.ov-app .ov-pet-identity h3 {
+  margin: 0;
+  color: var(--ov-ink);
+  font-size: 22px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ov-app .ov-pet-identity p {
+  margin: 4px 0 0;
+  color: var(--ov-muted);
+  font-size: 13px;
+}
+.ov-app .ov-pet-vax-state {
+  flex: 0 0 auto;
+  max-width: 48%;
+  padding: 5px 9px;
+  border: 1px solid #d7e9dc;
+  border-radius: 30px;
+  background: #eef8f0;
+  color: #28704c;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+}
+.ov-app .ov-pet-vax-state.v-overdue { background: #fff0ef; border-color: #f4d3d0; color: #b42318; }
+.ov-app .ov-pet-vax-state.v-due-soon { background: #fff8e8; border-color: #f1dfb6; color: #94620b; }
+.ov-app .ov-pet-facts { gap: 7px; }
+.ov-app .ov-pet-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid #e6eee8;
+  border-radius: 9px;
+  background: #f7faf7;
+  color: #52645a;
+  font-size: 12px;
+  font-weight: 650;
+}
+.ov-app .ov-pet-facts span i { font-style: normal; }
+.ov-app .ov-pet-next-redesign {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+  padding: 12px 13px;
+  border: 1px solid #dceee2;
+  border-radius: 12px;
+  background: #f1f8f3;
+  color: #275f43;
+}
+.ov-app .ov-pet-next-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  background: #e0f0e4;
+  font-size: 17px;
+}
+.ov-app .ov-pet-next-redesign > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ov-app .ov-pet-next-redesign small {
+  color: #64806e;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.ov-app .ov-pet-next-redesign b {
+  color: #275f43;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ov-app .ov-pet-redesign .ov-pet-doc {
+  margin: -3px 0 0;
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+.ov-app .ov-pet-redesign .ov-pet-notes {
+  margin: -3px 0 0;
+  font-size: 12px;
+}
+.ov-app .ov-pet-redesign-actions {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 57px;
+  margin-top: auto;
+  padding: 10px 20px;
+  border-top: 1px solid #edf2ee;
+  background: #fbfdfb;
+}
+.ov-app .ov-pet-redesign-actions > span {
+  color: #829087;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ov-app .ov-pet-redesign-actions .ov-pet-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #dfe9e2;
+  border-radius: 10px;
+  background: #fff;
+  color: #42634e;
+  font-size: 21px;
+}
+.ov-app.theme-dark .ov-pets-intro {
+  border-color: #3d5948;
+  background: linear-gradient(115deg, #24382c 0%, #202d25 100%);
+}
+.ov-app.theme-dark .ov-pets-count {
+  border-color: #42664f;
+  background: #294535;
+  color: #b8f0cc;
+}
+.ov-app.theme-dark .ov-pet-redesign {
+  border-color: #405448;
+  background: #29362e;
+  box-shadow: 0 5px 20px rgba(0,0,0,.12);
+}
+.ov-app.theme-dark .ov-pet-cover { background: linear-gradient(135deg, #314b39, #263b30); }
+.ov-app.theme-dark .ov-pet-identity h3 { color: #edf5ef; }
+.ov-app.theme-dark .ov-pet-identity p { color: #b5c6ba; }
+.ov-app.theme-dark .ov-pet-vax-state { background: #254332; border-color: #42694e; color: #b8f0cc; }
+.ov-app.theme-dark .ov-pet-vax-state.v-overdue { background: #482b2b; border-color: #704444; color: #fecaca; }
+.ov-app.theme-dark .ov-pet-vax-state.v-due-soon { background: #44391f; border-color: #74602e; color: #fde68a; }
+.ov-app.theme-dark .ov-pet-facts span { background: #303e35; border-color: #46594b; color: #d0ddd4; }
+.ov-app.theme-dark .ov-pet-next-redesign { background: #243d30; border-color: #3c6148; color: #d5eadb; }
+.ov-app.theme-dark .ov-pet-next-icon { background: #315440; }
+.ov-app.theme-dark .ov-pet-next-redesign small { color: #a9c6b2; }
+.ov-app.theme-dark .ov-pet-next-redesign b { color: #d9f3e1; }
+.ov-app.theme-dark .ov-pet-redesign-actions { background: #26332b; border-top-color: #405247; }
+.ov-app.theme-dark .ov-pet-redesign-actions > span { color: #aebfb3; }
+.ov-app.theme-dark .ov-pet-redesign-actions .ov-pet-menu > summary { background: #303e35; border-color: #4a5f50; color: #dcebe0; }
+@media (max-width: 600px) {
+  .ov-app .ov-pets-intro { align-items: stretch; flex-direction: column; padding: 19px; }
+  .ov-app .ov-pets-add { width: 100%; }
+  .ov-app .ov-petgrid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .ov-app .ov-pet-redesign-body { padding: 17px; }
+  .ov-app .ov-pet-redesign-actions { padding: 9px 17px; }
+}
