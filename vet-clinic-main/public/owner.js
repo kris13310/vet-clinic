@@ -111,7 +111,7 @@ function renderOwnerDashboard() {
   const navHtml = nav.map(([id, ic, label, n]) => `<button class="ov-nav ${page === id ? 'active' : ''}" data-go="${id}"><span class="ov-nav-ic">${ic}</span><span class="ov-nav-t">${label}</span>${n ? `<em ${id === 'owner-notifications' ? 'id="ov-nav-notif"' : ''}>${n > 99 ? '99+' : n}</em>` : (id === 'owner-notifications' ? '<em id="ov-nav-notif" hidden></em>' : '')}</button>`).join('');
   const builders = { 'owner-home': ovPageHome, 'owner-appointments': ovPageAppointments, 'owner-pets': ovPagePets, 'owner-notifications': ovPageNotifications, 'owner-records': ovPageRecords, 'owner-adoption': ovPageAdoption, 'owner-profile': ovPageProfile, 'owner-settings': ovPageSettings };
 
-  app.innerHTML = `<div class="ov-app${clinicThemeMode() === "dark" ? " theme-dark" : ""}">
+  app.innerHTML = `<div class="ov-app${clinicThemeMode("owner") ? " theme-dark" : ""}">
     <aside class="ov-side" aria-label="Main navigation">
       <div class="ov-brand"><span class="ov-brand-mark">🐾</span><span><b>Olongapo Vet</b><small>Pet Owner Portal</small></span></div>
       <div class="ov-side-label">MY SPACE</div>
