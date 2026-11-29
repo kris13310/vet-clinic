@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   created_at       TIMESTAMP NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Manila')
 );
 CREATE INDEX IF NOT EXISTS idx_appt_slot ON appointments (appointment_date, appointment_time, status);
+CREATE INDEX IF NOT EXISTS idx_appointments_vet_schedule ON appointments (veterinarian_id, appointment_date DESC, appointment_time DESC);
 CREATE INDEX IF NOT EXISTS idx_appt_pet  ON appointments (pet_id);
 
 
@@ -111,6 +112,7 @@ CREATE TABLE IF NOT EXISTS adoption_records (
   created_at    TIMESTAMP NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Manila')
 );
 ALTER TABLE adoption_records ADD COLUMN IF NOT EXISTS photo_path TEXT;
+CREATE INDEX IF NOT EXISTS idx_adoption_records_status_created ON adoption_records (status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS clinic_settings (
   id          SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
