@@ -52,7 +52,7 @@ If something is `false`:
 | Item | Meaning |
 |---|---|
 | (error "Cannot connect") | wrong `DB_*` values, or use the pooler host, not `db.<ref>.supabase.co` |
-| `tables` or `columns`: false | `schema.sql` was not run, was run on another project, or the schema is outdated |
+| `tables`, `columns`, or `features`: false | `schema.sql` or one of the required migrations was not applied, was applied to another project, or the schema is outdated |
 | `sessions_table`: false | same: re-run `schema.sql` |
 | `storage_configured`: false | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` missing in Vercel |
 | `storage_bucket`: false | bucket `pet-photos` missing, or wrong service key |
