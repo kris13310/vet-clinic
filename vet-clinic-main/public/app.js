@@ -653,7 +653,7 @@ function apptActions(a) {
   const isVet = state.account?.role === 'Veterinarian' && Number(a.veterinarianId) === Number(state.account.id);
   const report = isVet && a.status === 'In Progress' ? b('medical-report', '🩺 Medical Report', 'ghost') : '';
   if (a.status === "Pending") return b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost") + report;
-  if (a.status === "Confirmed") return b("start-appointment", "▶ Start", "ghost") + report + b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "Confirmed") return (isVet ? b("start-appointment", "▶ Start", "ghost") : `<small>Awaiting assigned veterinarian</small>`) + report + b("reschedule-appointment", "🔄 Reschedule", "ghost");
   if (a.status === "In Progress") return report;
   return report || `<small>Clinic action: ${esc(a.status)}</small>`;
 }
