@@ -1293,6 +1293,7 @@ function pSettings() {
       <section class="card sform settings-display"><h3>Appearance</h3><p class="mu">Choose how the clinic portal looks on this device.</p>
         <div class="settings-mode-row"><div><b>Color mode</b><p class="mu">Switch between light and dark appearance.</p></div><button class="theme-toggle" type="button" data-theme-toggle="1">☾ Dark mode</button></div>
       </section>
+      <section class="card sform settings-display"><h3>Need help?</h3><p class="mu">Contact the veterinary office for help with your pet records.</p></section>
       <section class="card sform settings-display settings-logout-card"><h3>Account</h3><p class="mu">End your current administrator or staff session on this device.</p>
         <div class="settings-logout-row"><div><b>Log out</b><p class="mu">You will be asked to confirm before signing out.</p></div><button class="btn red" type="button" data-act="logout">Log out</button></div>
       </section>
