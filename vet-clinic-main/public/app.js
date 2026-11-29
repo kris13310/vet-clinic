@@ -451,7 +451,7 @@ function buildShell() {
     <aside class="sb">
       <div class="sb-brand"><span class="sb-logo">${PAW("#fff")}</span><span><b>Olongapo City</b><small>Veterinary Office</small></span></div>
       <nav>${NAV.map((n) => (n[1] ? `<button class="nav" data-go="${n[0]}"><i>${n[1]}</i>${n[2]}</button>` : `<div class="sb-label">${n[0]}</div>`)).join("")}</nav>
-      <div class="sb-user"><span class="av">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : esc(me.ini)}</span><span class="sb-ut"><b>${esc(me.short)}</b><small>${esc(me.role)}</small></span><button data-act="logout" title="Log out" aria-label="Log out">🚪</button></div>
+      <div class="sb-user"><span class="av">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : esc(me.ini)}</span><span class="sb-ut"><b>${esc(me.short)}</b><small>${esc(me.role)}</small></span></div>
     </aside>
     <div class="ov" data-menu="1"></div>
     <div class="mn">
@@ -1221,6 +1221,9 @@ function pSettings() {
       <section class="card sform settings-display"><h3>Appearance</h3><p class="mu">Choose how the clinic portal looks on this device.</p>
         <div class="settings-mode-row"><div><b>Color mode</b><p class="mu">Switch between light and dark appearance.</p></div><button class="theme-toggle" type="button" data-theme-toggle="1">☾ Dark mode</button></div>
       </section>
+      <section class="card sform settings-display settings-logout-card"><h3>Account</h3><p class="mu">End your current administrator or staff session on this device.</p>
+        <div class="settings-logout-row"><div><b>Log out</b><p class="mu">You will be asked to confirm before signing out.</p></div><button class="btn red" type="button" data-act="logout">Log out</button></div>
+      </section>
     </div>`;
   $("#sf").onsubmit = async (e) => {
     e.preventDefault();
@@ -1562,6 +1565,17 @@ function act(a, k, i) {
   else if (a === "del") remove(k, i);
   else if (a === "adoption-review") { reviewAdoptionApplication(i, k); }
   else if (a === "logout") {
+    const m = modal(`<div class="logout-confirm-dialog">
+      <div class="logout-confirm-icon" aria-hidden="true">↪</div>
+      <h2>Log out?</h2>
+      <p>Are you sure you want to log out of your account?</p>
+      <div class="acts"><button type="button" class="btn ghost" data-x>Cancel</button><button type="button" class="btn red" data-act="confirm-logout">Log out</button></div>
+    </div>`);
+    m.querySelector('[data-act="confirm-logout"]').addEventListener('click', () => {
+      m.remove();
+      act('confirm-logout');
+    });
+  } else if (a === "confirm-logout") {
     authRequest('logout').catch(() => {}).finally(() => {
       state.user = null; state.account = null; state.page = 'dashboard'; state.recordsLoaded = false; state.recordsError = ''; state.apptDbLoaded = false;
       Object.assign(D, { pets: [], appointments: [], vaccinations: [], adoption: [], adoptionApplications: [], adoptionApplicationsError: '', users: [], doctor: null, slots: [] });
