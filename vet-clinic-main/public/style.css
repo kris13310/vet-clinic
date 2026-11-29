@@ -3799,3 +3799,48 @@ html.theme-dark :is(.mbox, .modal-box, .dialog-box, .dialog-content, .modal-cont
   .app .staff-profile-photo-actions { justify-content:flex-start; }
   .app .staff-profile-photo-actions small { text-align:left; }
 }
+
+
+/* Admin/Staff Settings: account sign-out section and confirmation dialog */
+.app .settings-logout-card {
+  grid-column: 1 / -1;
+  border-color: #ead3d3;
+}
+.app .settings-logout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e7ece8;
+}
+.app .settings-logout-row > div { min-width: 0; }
+.app .settings-logout-row > div > b { color: #263b32; }
+.app .settings-logout-row .mu { margin: 5px 0 0; }
+.app .settings-logout-row .btn.red { flex: 0 0 auto; }
+.app.theme-dark .settings-logout-card { border-color: #684448; }
+.app.theme-dark .settings-logout-row { border-top-color: #46554b; }
+.app.theme-dark .settings-logout-row > div > b { color: #f0f6f2; }
+.logout-confirm-dialog { text-align: center; padding: 8px 4px 2px; }
+.logout-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: #fce8e8;
+  color: #b4232f;
+  font-size: 27px;
+  font-weight: 700;
+}
+.logout-confirm-dialog h2 { margin: 0 0 8px; color: var(--tx); }
+.logout-confirm-dialog p { margin: 0 auto 22px; max-width: 340px; color: var(--mu); line-height: 1.55; }
+.logout-confirm-dialog .acts { justify-content: center; gap: 10px; }
+.app.theme-dark .logout-confirm-icon { background: #48292b; color: #fda4af; }
+@media (max-width: 600px) {
+  .app .settings-logout-row { align-items: flex-start; flex-direction: column; }
+  .app .settings-logout-row .btn.red { width: 100%; }
+  .logout-confirm-dialog .acts { flex-direction: column-reverse; }
+  .logout-confirm-dialog .acts .btn { width: 100%; }
+}
