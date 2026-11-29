@@ -15,6 +15,7 @@ $out = [
     'database' => true,
     'tables' => [],
     'columns' => [],
+    'features' => [],
     'sessions_table' => false,
     'storage_configured' => (bool)(getenv('SUPABASE_URL') && getenv('SUPABASE_SERVICE_KEY')),
     'storage_bucket' => false,
@@ -67,6 +68,20 @@ try {
     error_log('Health check failed for schema columns: ' . $e->getMessage());
     foreach ($requiredColumns as $table => $_) $out['columns'][$table] = false;
 }
+// Verify the database-side workflow protections introduced by migrations.
+try {
+    $features = $pdo->query("SELECT
+        EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.medical_reports'::regclass AND tgname='medical_report_revision_before_update' AND NOT tgisinternal) AS medical_report_history_trigger,
+        EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.medical_reports'::regclass AND conname='medical_reports_pet_id_fkey' AND confdeltype='r') AS medical_report_pet_delete_restrict,
+        EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.adoption_records'::regclass AND conname='adoption_records_status_check' AND pg_get_constraintdef(oid) ILIKE '%Returned%') AS adoption_returned_status,
+        to_regclass('public.photo_cleanup_queue_retry_idx') IS NOT NULL AS photo_cleanup_retry_index,
+        to_regclass('public.idx_appointments_vet_schedule') IS NOT NULL AS veterinarian_schedule_index,
+        to_regclass('public.idx_adoption_records_status_created') IS NOT NULL AS adoption_listing_index")->fetch(PDO::FETCH_ASSOC);
+    foreach ($features ?: [] as $name => $enabled) $out['features'][$name] = filter_var($enabled, FILTER_VALIDATE_BOOLEAN);
+} catch (Throwable $e) {
+    error_log('Health check failed for workflow database features: ' . $e->getMessage());
+    foreach (['medical_report_history_trigger','medical_report_pet_delete_restrict','adoption_returned_status','photo_cleanup_retry_index','veterinarian_schedule_index','adoption_listing_index'] as $name) $out['features'][$name] = false;
+}
 if ($out['storage_configured']) {
     try {
         [$code] = storage_call('GET', 'bucket/' . rawurlencode(storage_bucket()));
@@ -77,6 +92,7 @@ if ($out['storage_configured']) {
 }
 $out['ok'] = !in_array(false, $out['tables'], true)
     && !in_array(false, $out['columns'], true)
+    && !in_array(false, $out['features'], true)
     && $out['sessions_table']
     && $out['storage_configured']
     && $out['storage_bucket'];
