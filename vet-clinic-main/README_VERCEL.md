@@ -37,6 +37,11 @@ Do not commit a real `.env` file (`.gitignore` already blocks it).
 | `SUPABASE_URL` | Project URL (`https://<ref>.supabase.co`) |
 | `SUPABASE_SERVICE_KEY` | the service_role key |
 | `SUPABASE_BUCKET` | `pet-photos` |
+| `APP_URL` | Canonical HTTPS URL of this Vercel site (required for password recovery) |
+| `RESEND_API_KEY` | Resend API key (required for password recovery emails) |
+| `MAIL_FROM` | Sender address verified in Resend, e.g. `VETCARE <no-reply@your-domain.com>` |
+
+Add the email variables to both Preview and Production if you want password recovery in both environments. Never expose these values in frontend code or commit them to Git.
 
 ## 4. Check it works
 Open `https://YOUR-SITE.vercel.app/api/health.php`. You should see `"ok":true` with every item `true`.
@@ -45,7 +50,7 @@ If something is `false`:
 | Item | Meaning |
 |---|---|
 | (error "Cannot connect") | wrong `DB_*` values, or use the pooler host, not `db.<ref>.supabase.co` |
-| `tables`: false | `schema.sql` was not run (or run on another project) |
+| `tables` or `columns`: false | `schema.sql` was not run, was run on another project, or the schema is outdated |
 | `sessions_table`: false | same: re-run `schema.sql` |
 | `storage_configured`: false | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` missing in Vercel |
 | `storage_bucket`: false | bucket `pet-photos` missing, or wrong service key |
@@ -56,10 +61,10 @@ After changing environment variables, **redeploy**.
 1. Open the site and **sign up**. Sign-up always creates a Pet Owner account.
 2. Make yourself the administrator: Supabase > **SQL Editor**:
    ```sql
-   UPDATE users SET role = 'Administrator' WHERE username = 'YOUR_USERNAME';
+   UPDATE users SET role = 'Administrator', status = 'Active' WHERE username = 'YOUR_USERNAME';
    ```
 3. Sign in, open **Users**, add the clinic's doctor with the role **Veterinarian** (or run
-   `UPDATE users SET role = 'Veterinarian' WHERE username = '...';`). That person is assigned to appointments automatically.
+   `UPDATE users SET role = 'Veterinarian' WHERE username = '...';`). That person is assigned to appointments automatically. Public Pet Owner registrations remain Inactive until approved by an administrator.
 4. Set the clinic hours/closed days in `public/api/helpers.php` if needed, then redeploy.
 
 ## Notes
