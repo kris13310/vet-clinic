@@ -1335,3 +1335,95 @@ html.theme-dark .ov-bellpanel { background: #29342e; color: #dce5df; border-colo
   .ov-app .ov-pet-redesign-body { padding: 17px; }
   .ov-app .ov-pet-redesign-actions { padding: 9px 17px; }
 }
+
+
+/* Final My Pets dark-mode color corrections */
+.ov-app.theme-dark .ov-pets-intro {
+  background: linear-gradient(120deg, #263b30 0%, #29342e 100%);
+  border-color: #405548;
+}
+.ov-app.theme-dark .ov-pets-intro .ov-eyebrow { color: #8fd5b0; }
+.ov-app.theme-dark .ov-pets-intro h2 { color: #f0f5f1; }
+.ov-app.theme-dark .ov-pets-intro p { color: #bdcbc1; }
+.ov-app.theme-dark .ov-pets-count {
+  background: #304b39;
+  border-color: #496b52;
+  color: #c4f1d1;
+}
+.ov-app.theme-dark .ov-pet-redesign,
+.ov-app.theme-dark .ov-pet-redesign:hover {
+  background: #29342e;
+  border-color: #405247;
+}
+.ov-app.theme-dark .ov-pet-cover {
+  background: #34483b;
+}
+.ov-app.theme-dark .ov-pet-cover .ov-pimg:not([src]),
+.ov-app.theme-dark .ov-pet-cover .ov-pimg {
+  background-color: #34483b;
+}
+.ov-app.theme-dark .ov-pet-cover .ov-pill {
+  background: #303e35;
+  border-color: #52675a;
+  color: #e2eee5;
+}
+.ov-app.theme-dark .ov-pet-identity h3 { color: #f0f5f1; }
+.ov-app.theme-dark .ov-pet-identity p { color: #b8c7bd; }
+.ov-app.theme-dark .ov-pet-vax-state {
+  background: #34483b;
+  border-color: #4c6554;
+  color: #d1e5d6;
+}
+.ov-app.theme-dark .ov-pet-vax-state.v-up-to-date {
+  background: #244b36;
+  border-color: #397451;
+  color: #a7f3c2;
+}
+.ov-app.theme-dark .ov-pet-vax-state.v-no-records,
+.ov-app.theme-dark .ov-pet-vax-state.v-unknown {
+  background: #37423b;
+  border-color: #536157;
+  color: #d0dbd3;
+}
+.ov-app.theme-dark .ov-pet-vax-state.v-due-soon {
+  background: #493c22;
+  border-color: #76602f;
+  color: #f8d98a;
+}
+.ov-app.theme-dark .ov-pet-vax-state.v-overdue {
+  background: #4a2d2d;
+  border-color: #784747;
+  color: #ffc1bd;
+}
+.ov-app.theme-dark .ov-pet-facts span {
+  background: #303c35;
+  border-color: #46564c;
+  color: #d5e0d8;
+}
+.ov-app.theme-dark .ov-pet-next-redesign {
+  background: #253d30;
+  border-color: #3d5d47;
+}
+.ov-app.theme-dark .ov-pet-next-icon { background: #355541; }
+.ov-app.theme-dark .ov-pet-next-redesign small { color: #b2c9b9; }
+.ov-app.theme-dark .ov-pet-next-redesign b { color: #e0f0e4; }
+.ov-app.theme-dark .ov-pet-redesign .ov-pet-doc,
+.ov-app.theme-dark .ov-pet-redesign .ov-pet-notes { color: #b8c7bd; }
+.ov-app.theme-dark .ov-pet-redesign-actions {
+  background: #26332b;
+  border-top-color: #405247;
+}
+.ov-app.theme-dark .ov-pet-redesign-actions > span { color: #b3c2b8; }
+.ov-app.theme-dark .ov-pet-redesign-actions .ov-pet-menu > summary {
+  background: #303e35;
+  border-color: #4a5f50;
+  color: #e1ece4;
+}
+.ov-app.theme-dark .ov-pet-menu-list {
+  background: #29342e;
+  border-color: #4a5a50;
+  box-shadow: 0 14px 32px rgba(0,0,0,.4);
+}
+.ov-app.theme-dark .ov-pet-menu-list button { color: #e1ece4; }
+.ov-app.theme-dark .ov-pet-menu-list button:hover { background: #394b41; }
+.ov-app.theme-dark .ov-pet-menu-list button.danger { color: #ffaaa5; }
