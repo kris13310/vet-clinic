@@ -257,3 +257,4 @@ WHEN (
   OLD.pet_id IS DISTINCT FROM NEW.pet_id
 )
 EXECUTE FUNCTION archive_medical_report_revision();
+REVOKE ALL ON FUNCTION archive_medical_report_revision() FROM PUBLIC, anon, authenticated;
