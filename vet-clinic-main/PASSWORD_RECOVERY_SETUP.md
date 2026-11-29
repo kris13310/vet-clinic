@@ -8,9 +8,9 @@ Set these in Vercel → Project → Settings → Environment Variables for Previ
 
 - RESEND_API_KEY: API key from Resend with permission to send email.
 - MAIL_FROM: a sender address verified in Resend, e.g. VETCARE <no-reply@your-verified-domain>.
-- APP_URL: canonical public app URL, e.g. https://vet-clinic-one-pied.vercel.app.
+- APP_URL: canonical public app URL, the current canonical public site URL, e.g. https://your-project.vercel.app.
 
-Redeploy after adding or changing environment variables. Password recovery returns a configuration error until RESEND_API_KEY and MAIL_FROM are present. Never put these values in frontend JavaScript or commit them to Git.
+Redeploy after adding or changing environment variables. Password recovery returns a configuration error until all three variables are present and APP_URL is a valid HTTPS base URL. Never put these values in frontend JavaScript or commit them to Git.
 
 ## Database
 
@@ -24,7 +24,7 @@ Reset tokens contain 256 bits of randomness. Only SHA-256 hashes are stored. Tok
 - Password-reset requests: limited per IP and normalized email.
 - Reset attempts: limited per IP.
 - Forgot-password responses do not disclose whether an email is registered.
-- Public registration still creates Active Pet Owner accounts.
+- Public registration creates Inactive Pet Owner accounts that require administrator approval before sign-in.
 - Existing PHP sessions and role behavior are preserved.
 
 ## Security headers
