@@ -57,9 +57,15 @@ try {
                 // is added, so they can be started and completed by the responsible clinician.
                 $assignedCount = 0;
                 if ($newRole === 'Veterinarian' && $status === 'Active') {
-                    $assign = $pdo->prepare("UPDATE appointments SET veterinarian_id=? WHERE veterinarian_id IS NULL AND status IN ('Pending','Confirmed','In Progress')");
-                    $assign->execute([$newId]);
-                    $assignedCount = $assign->rowCount();
+                    // Match current_doctor(): the oldest active veterinarian is the clinic's
+                    // selected doctor. Do not assign orphaned appointments to a newer account
+                    // while the rest of the booking flow continues assigning them to the oldest.
+                    $assignedVetId = (int)$pdo->query("SELECT id FROM users WHERE role='Veterinarian' AND status='Active' ORDER BY id LIMIT 1")->fetchColumn();
+                    if ($assignedVetId > 0) {
+                        $assign = $pdo->prepare("UPDATE appointments SET veterinarian_id=? WHERE veterinarian_id IS NULL AND status IN ('Pending','Confirmed','In Progress')");
+                        $assign->execute([$assignedVetId]);
+                        $assignedCount = $assign->rowCount();
+                    }
                 }
                 $pdo->commit();
                 $message = 'User added.';
