@@ -42,11 +42,18 @@ function auth_rate_limit(PDO $pdo, string $bucket, int $maxAttempts, int $window
     return (int)$stmt->fetchColumn() <= $maxAttempts;
 }
 function auth_client_ip(): string {
-    foreach ([$_SERVER['HTTP_CF_CONNECTING_IP'] ?? '', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '', $_SERVER['REMOTE_ADDR'] ?? ''] as $candidate) {
-        $ip = trim(explode(',', (string)$candidate)[0]);
-        if (filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
+    // Vercel appends the connecting client address to X-Forwarded-For.
+    // Use the final valid hop, not the first (which can be supplied by a client),
+    // so callers cannot trivially rotate the IP-based registration/reset buckets.
+    $forwarded = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+    if ($forwarded !== '') {
+        $chain = array_reverse(array_map('trim', explode(',', $forwarded)));
+        foreach ($chain as $candidate) {
+            if (filter_var($candidate, FILTER_VALIDATE_IP)) return $candidate;
+        }
     }
-    return 'unknown';
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    return filter_var($remote, FILTER_VALIDATE_IP) ? $remote : 'unknown';
 }
 function auth_valid_app_url(): bool {
     $url = rtrim(trim((string)getenv('APP_URL')), '/');
