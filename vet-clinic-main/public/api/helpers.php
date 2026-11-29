@@ -310,7 +310,12 @@ function delete_pet_photo(?string $path, ?PDO $pdo = null): bool {
     if (strncmp($path, $prefix, strlen($prefix)) !== 0) return true;
     $name = rawurldecode(substr($path, strlen($prefix)));
     if (!preg_match('/^[A-Za-z0-9_.-]+$/', $name)) return true;
-    [$code, $resp, $err] = storage_call('DELETE', 'object/' . rawurlencode(storage_bucket()) . '/' . rawurlencode($name));
+    $code = 0; $resp = ''; $err = '';
+    try {
+        [$code, $resp, $err] = storage_call('DELETE', 'object/' . rawurlencode(storage_bucket()) . '/' . rawurlencode($name));
+    } catch (Throwable $storageError) {
+        $err = $storageError->getMessage();
+    }
     if (in_array($code, [200, 204, 404], true)) return true;
 
     error_log("Supabase photo deletion failed ($code): $err $resp");
@@ -329,7 +334,7 @@ function delete_pet_photo(?string $path, ?PDO $pdo = null): bool {
 /** Retry a bounded number of previously failed picture deletions. */
 function retry_photo_cleanup(PDO $pdo, int $limit = 10): void {
     try {
-        $s = $pdo->prepare('SELECT id, object_path FROM photo_cleanup_queue ORDER BY created_at ASC LIMIT ?');
+        $s = $pdo->prepare('SELECT id, object_path FROM photo_cleanup_queue WHERE updated_at <= now() - interval '5 minutes' ORDER BY created_at ASC LIMIT ?');
         $s->bindValue(1, max(1, min(50, $limit)), PDO::PARAM_INT);
         $s->execute();
         foreach ($s->fetchAll() as $item) {
@@ -344,7 +349,12 @@ function retry_photo_cleanup(PDO $pdo, int $limit = 10): void {
                 $pdo->prepare('DELETE FROM photo_cleanup_queue WHERE id=?')->execute([(int)$item['id']]);
                 continue;
             }
-            [$code, $resp, $err] = storage_call('DELETE', 'object/' . rawurlencode(storage_bucket()) . '/' . rawurlencode($name));
+            $code = 0; $resp = ''; $err = '';
+            try {
+                [$code, $resp, $err] = storage_call('DELETE', 'object/' . rawurlencode(storage_bucket()) . '/' . rawurlencode($name));
+            } catch (Throwable $storageError) {
+                $err = $storageError->getMessage();
+            }
             if (in_array($code, [200, 204, 404], true)) {
                 $pdo->prepare('DELETE FROM photo_cleanup_queue WHERE id=?')->execute([(int)$item['id']]);
             } else {
