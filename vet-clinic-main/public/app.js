@@ -652,9 +652,9 @@ function apptActions(a) {
   const b = (act, label, cls = "", title = "") => `<button class="btn ${cls}" data-act="${act}" data-i="${a.dbId}" title="${title || label}">${label}</button>`;
   const isVet = state.account?.role === 'Veterinarian' && Number(a.veterinarianId) === Number(state.account.id);
   const report = isVet && a.status === 'In Progress' ? b('medical-report', '🩺 Medical Report', 'ghost') : '';
-  if (a.status === "Pending") return b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost") + report;
-  if (a.status === "Confirmed") return b("start-appointment", "▶ Start", "ghost") + report + b("reschedule-appointment", "🔄 Reschedule", "ghost");
-  if (a.status === "In Progress") return report;
+  if (a.status === "Pending") return isVet ? '<small>Awaiting clinic confirmation</small>' : b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "Confirmed") return isVet ? b("start-appointment", "▶ Start", "ghost") : b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "In Progress") return report || '<small>Visit in progress with assigned veterinarian</small>';
   return report || `<small>Clinic action: ${esc(a.status)}</small>`;
 }
 function openMedicalReport(dbId) {
@@ -1083,6 +1083,7 @@ function pAdopt() {
     ["Available", "g"],
     ["Pending", "y"],
     ["Adopted", "b"],
+    ["Returned", "c"],
   ];
   const rows = D.adoption
     .map((a, i) => ({ ...a, i }))
@@ -1095,12 +1096,15 @@ function pAdopt() {
             .toLowerCase()
             .includes(q)),
     );
+  const appRole = (state.account && state.account.role) || "";
   const primary = (a) =>
     a.status === "Available"
       ? '<span class="mu">Open for owner applications</span>'
       : a.status === "Pending"
         ? '<span class="mu">Application under review</span>'
-        : '<button class="btn" disabled>Adopted ✓</button>';
+        : a.status === "Adopted"
+          ? '<button class="btn" disabled>Adopted ✓</button>' + (appRole === "Administrator" ? '<button class="btn ghost" data-act="adoption-return" data-i="' + a.id + '">Mark Returned</button>' : '')
+          : '<span class="mu">Returned to clinic · open for applications</span>';
   const allApps = D.adoptionApplications || [];
   const applicationHtml = allApps.map(a => '<article class="card" style="margin:10px 0;padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(a.pet_name) + '</b><span class="tag">' + esc(a.status) + '</span></div><p class="mu">' + esc(a.applicant_name) + ' · ' + esc(a.email) + ' · ' + esc(a.phone) + '</p><p>' + esc(a.address) + '</p><p>' + esc(a.message || 'No additional message.') + '</p>' + (a.staff_notes ? '<p><b>Clinic note:</b> ' + esc(a.staff_notes) + '</p>' : '') + (a.status === 'Pending' ? '<button class="btn" data-act="adoption-review" data-k="Approved" data-i="' + a.id + '">Approve</button> <button class="btn red" data-act="adoption-review" data-k="Rejected" data-i="' + a.id + '">Reject</button>' : '') + '</article>').join("") || '<div class="card">' + empty("No adoption applications yet.") + '</div>';
   $("#content").innerHTML = `
@@ -1150,6 +1154,21 @@ function pUsers() {
 }
 
 /* ===== Medical report history for clinic staff ===== */
+async function showMedicalReportHistory(id) {
+  const m = modal('<div class="medical-history-dialog"><h2>Medical report revision history</h2><p class="mu">Earlier saved versions are kept here for reference.</p><div id="medical-history-content" class="mu">Loading revision history…</div><div class="acts"><button type="button" class="btn ghost" data-x>Close</button></div></div>');
+  const target = m.querySelector('#medical-history-content');
+  try {
+    const result = await apiJson('api/medical_reports.php?action=history&id=' + encodeURIComponent(id));
+    const rows = Array.isArray(result.history) ? result.history : [];
+    target.className = '';
+    target.innerHTML = rows.length ? rows.map((row,index) => {
+      const s = row.report_snapshot || {};
+      const fields = [['Diagnosis',s.diagnosis],['Symptoms',s.symptoms],['Observations',s.observations],['Treatment',s.treatment],['Medication',s.medication],['Recommendations',s.recommendations],['Follow-up',s.follow_up_date || 'Not scheduled']];
+      return '<section class="card" style="margin:10px 0;padding:12px"><b>Revision ' + (rows.length-index) + '</b><p class="mu">' + esc(String(row.revision_at || '').replace('T',' ').replace('Z',' UTC')) + '</p><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || '—') + '</p></section>').join('') + '</div></section>';
+    }).join('') : '<p class="mu">No previous revisions. This report has not been edited since it was first saved.</p>';
+  } catch (error) { target.className = 'err'; target.textContent = error.message || 'Could not load revision history.'; }
+}
+
 async function pMedicalReports() {
   const content = $("#content");
   if (!content) return;
@@ -1160,7 +1179,7 @@ async function pMedicalReports() {
     const reports = Array.isArray(result.reports) ? result.reports : [];
     const cards = reports.map(r => {
       const fields = [["Diagnosis",r.diagnosis],["Symptoms",r.symptoms],["Observations",r.observations],["Treatment",r.treatment],["Medication",r.medication],["Recommendations",r.recommendations],["Follow-up",r.follow_up_date ? fmtDate(r.follow_up_date) : "Not scheduled"]];
-      return '<article class="card medical-report-card"><div class="medical-report-head"><div><span class="badge g">Report saved</span><h3>' + esc(r.pet_name || "Pet record") + '</h3><p class="mu">' + esc(fmtDate(String(r.appointment_date || "").slice(0,10))) + ' · ' + esc(fmtTime(String(r.appointment_time || "").slice(0,5))) + '</p></div><div class="medical-report-vet"><small>Veterinarian</small><b>' + esc(r.veterinarian_name || "Not recorded") + '</b></div></div><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || "—") + '</p></section>').join("") + '</div></article>';
+      return '<article class="card medical-report-card"><div class="medical-report-head"><div><span class="badge g">Report saved</span><h3>' + esc(r.pet_name || "Pet record") + '</h3><p class="mu">' + esc(fmtDate(String(r.appointment_date || "").slice(0,10))) + ' · ' + esc(fmtTime(String(r.appointment_time || "").slice(0,5))) + '</p></div><div class="medical-report-vet"><small>Veterinarian</small><b>' + esc(r.veterinarian_name || "Not recorded") + '</b></div></div><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || "—") + '</p></section>').join("") + '</div><div class="acts"><button type="button" class="btn ghost" data-act="medical-report-history" data-i="' + Number(r.id) + '">View revision history</button></div></article>';
     }).join("");
     content.innerHTML = '<div class="top"><div><p class="mu">' + plural(reports.length, "medical report") + '</p><h2>Medical Reports</h2><p class="mu">Consultation records submitted by veterinarians.</p></div><button class="btn ghost" data-act="reload-medical-reports">↻ Refresh</button></div>' + (cards ? '<div class="medical-report-grid">' + cards + '</div>' : '<div class="card"><div class="empty">🩺<br>No medical reports yet.</div></div>');
   } catch (error) {
@@ -1546,6 +1565,7 @@ async function reviewAdoptionApplication(id, decision) {
 function act(a, k, i) {
   if (a === 'reload-appointments') { state.apptDbLoaded = false; state.apptLoadError = ''; render(); }
   else if (a === 'reload-medical-reports') { pMedicalReports(); }
+  else if (a === 'medical-report-history') { showMedicalReportHistory(i); }
   else if (a === 'approve-appointment') { updateAppointmentStatus(i, 'Confirmed').catch(e => alert(e.message)); }
   else if (a === 'decline-appointment') { if (confirm('Reject this appointment request? The time slot will become available again.')) updateAppointmentStatus(i, 'Cancelled').catch(e => alert(e.message)); }
   else if (a === 'avail-add') { openClosureForm(); }
@@ -1564,6 +1584,11 @@ function act(a, k, i) {
   else if (a === "view") detail(k, i);
   else if (a === "del") remove(k, i);
   else if (a === "adoption-review") { reviewAdoptionApplication(i, k); }
+  else if (a === "adoption-return") {
+    if (confirm("Mark this adopted pet as returned to the clinic? It will become available for new adoption applications.")) {
+      recordRequest("adoption", "status", {id:i,status:"Returned"}).then(async r => { await loadRecordsFromDatabase(); toast(r.message); refresh(); }).catch(e => alert(e.message));
+    }
+  }
   else if (a === "logout") {
     const m = modal(`<div class="logout-confirm-dialog">
       <div class="logout-confirm-icon" aria-hidden="true">↪</div>
