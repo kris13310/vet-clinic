@@ -44,7 +44,7 @@ Do not commit a real `.env` file (`.gitignore` already blocks it).
 | `RESEND_API_KEY` | Resend API key (required for password recovery emails) |
 | `MAIL_FROM` | Sender address verified in Resend, e.g. `VETCARE <no-reply@your-domain.com>` |
 
-Add the email variables to both Preview and Production if you want password recovery in both environments. Never expose these values in frontend code or commit them to Git.
+Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. The current testing project uses the same `veterinary_clinic` database for both unless you deliberately configure a separate preview database. Add the email variables to both Preview and Production if you want password recovery in both environments. Never expose these values in frontend code or commit them to Git.
 
 ## 4. Check it works
 Open `https://YOUR-SITE.vercel.app/api/health.php`. You should see `"ok":true` with every item `true`.
