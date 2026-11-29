@@ -77,7 +77,7 @@ try {
             }
         }
 
-        $cur = $pdo->prepare('SELECT id, role, email FROM users WHERE id = ?'); $cur->execute([$id]); $row = $cur->fetch();
+        $cur = $pdo->prepare('SELECT id, role, status, email FROM users WHERE id = ?'); $cur->execute([$id]); $row = $cur->fetch();
         if (!$row) respond(404, ['success'=>false, 'message'=>'User not found.']);
         if ($id === $meId && $status !== 'Active') respond(422, ['success'=>false, 'message'=>'You cannot deactivate your own account.']);
         $finalRole = (string)$row['role'];
@@ -113,6 +113,19 @@ try {
                 $pdo->prepare("UPDATE appointments SET veterinarian_id=? WHERE veterinarian_id=? AND status IN ('Pending','Confirmed','In Progress')")
                     ->execute([(int)$replacementVetId, $id]);
             }
+            $assignedCount = 0;
+            $becameActiveVet = $finalRole === 'Veterinarian' && $status === 'Active'
+                && ($row['role'] !== 'Veterinarian' || $row['status'] !== 'Active');
+            if ($becameActiveVet) {
+                // Also handle a staff account promoted to Veterinarian or a veterinarian
+                // reactivated later. Keep orphaned visits aligned with current_doctor().
+                $selectedVetId = (int)$pdo->query("SELECT id FROM users WHERE role='Veterinarian' AND status='Active' ORDER BY id LIMIT 1")->fetchColumn();
+                if ($selectedVetId > 0) {
+                    $assign = $pdo->prepare("UPDATE appointments SET veterinarian_id=? WHERE veterinarian_id IS NULL AND status IN ('Pending','Confirmed','In Progress')");
+                    $assign->execute([$selectedVetId]);
+                    $assignedCount = $assign->rowCount();
+                }
+            }
             $pdo->commit();
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -127,7 +140,9 @@ try {
             $_SESSION['account']['status'] = $status;
             $_SESSION['account']['auth_version'] = $updatedAuthVersion;
         }
-        respond(200, ['success'=>true, 'message'=>$password !== '' ? 'Changes saved and the password was reset.' : 'Changes saved.', 'id'=>$id]);
+        $message = $password !== '' ? 'Changes saved and the password was reset.' : 'Changes saved.';
+        if ($assignedCount > 0) $message .= ' Assigned ' . $assignedCount . ' previously unassigned appointment(s) to the clinic\'s selected active veterinarian.';
+        respond(200, ['success'=>true, 'message'=>$message, 'id'=>$id, 'assigned_appointments'=>$assignedCount]);
     }
 
     /* ---------- Delete a staff account (owners and administrators are deactivated instead) ---------- */
