@@ -8,6 +8,7 @@ function profile_reply(int $code,array $body): never { http_response_code($code)
 $account=$_SESSION['account']??null;
 if(!is_array($account)||empty($account['id'])) profile_reply(401,['success'=>false,'message'=>'Please sign in again.']);
 $uid=(int)$account['id'];
+retry_photo_cleanup($pdo,10);
 try {
  if($_SERVER['REQUEST_METHOD']==='GET'){
   $s=$pdo->prepare('SELECT id,full_name,email,phone,address,avatar_path,role,username FROM users WHERE id=?');$s->execute([$uid]);$u=$s->fetch();
@@ -22,7 +23,7 @@ try {
  $q=$pdo->prepare('SELECT avatar_path FROM users WHERE id=?');$q->execute([$uid]);$old=$q->fetchColumn()?:null;$avatar=$old;
  $newUpload=null;
  if(!empty($_FILES['photo'])&&(int)($_FILES['photo']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){try{$newUpload=save_pet_photo($_FILES['photo'],'user_');$avatar=$newUpload;}catch(RuntimeException $e){profile_reply(422,['success'=>false,'message'=>$e->getMessage()]);}}
- if(($data['remove_photo']??'0')==='1'){$avatar=null;if($newUpload)delete_pet_photo($newUpload);$newUpload=null;}
+ if(($data['remove_photo']??'0')==='1'){$avatar=null;if($newUpload)delete_pet_photo($newUpload,$pdo);$newUpload=null;}
  try {
   $pdo->beginTransaction();
   $versionUpdate=$pdo->prepare('UPDATE users SET full_name=?,email=?,phone=?,address=?,avatar_path=?,password_reset_token_hash=NULL,password_reset_expires=NULL,auth_version=auth_version+1 WHERE id=? RETURNING auth_version');
@@ -35,10 +36,10 @@ try {
   $pdo->commit();
  } catch(Throwable $e) {
   if($pdo->inTransaction())$pdo->rollBack();
-  if($newUpload)delete_pet_photo($newUpload);
+  if($newUpload)delete_pet_photo($newUpload,$pdo);
   throw $e;
  }
  $_SESSION['account']['name']=$name;$_SESSION['account']['full_name']=$name;$_SESSION['account']['email']=$email;$_SESSION['account']['avatar_path']=$avatar;$_SESSION['account']['auth_version']=$updatedAuthVersion;
- if($avatar!==$old)delete_pet_photo($old);
+ if($avatar!==$old)delete_pet_photo($old,$pdo);
  profile_reply(200,['success'=>true,'message'=>'Profile updated.','user'=>['full_name'=>$name,'email'=>$email,'phone'=>$phone,'address'=>$address,'avatar_path'=>$avatar]]);
 } catch(Throwable $e){error_log('Profile API error: '.$e->getMessage());profile_reply(500,['success'=>false,'message'=>'Unable to update profile. Check the database and photo storage configuration.']);}
