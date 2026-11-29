@@ -19,6 +19,7 @@ $action = (string)($_GET['action'] ?? 'data');
 
 try {
     $uid = (int)$account['id'];
+    retry_photo_cleanup($pdo, 10);
     $email = (string)($account['email'] ?? '');
     $unread = static function () use ($pdo, $uid): int {
         $c = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0'); $c->execute([$uid]); return (int)$c->fetchColumn();
@@ -102,7 +103,7 @@ try {
             FROM adoption_applications x JOIN adoption_records a ON a.id=x.adoption_id
             WHERE x.user_id=? ORDER BY x.created_at DESC,x.id DESC");
         $q->execute([$uid]);
-        $availableStmt = $pdo->prepare("SELECT a.id,a.pet_name,a.species,a.breed,a.age,a.gender,a.health_status,a.reason,a.photo_path FROM adoption_records a WHERE a.status IN ('Available','Pending') AND NOT EXISTS (SELECT 1 FROM adoption_applications x WHERE x.adoption_id=a.id AND x.user_id=? AND x.status='Pending') ORDER BY a.created_at DESC,a.id DESC");
+        $availableStmt = $pdo->prepare("SELECT a.id,a.pet_name,a.species,a.breed,a.age,a.gender,a.health_status,a.reason,a.photo_path,a.status FROM adoption_records a WHERE a.status IN ('Available','Pending','Returned') AND NOT EXISTS (SELECT 1 FROM adoption_applications x WHERE x.adoption_id=a.id AND x.user_id=? AND x.status='Pending') ORDER BY a.created_at DESC,a.id DESC");
         $availableStmt->execute([$uid]);
         $available = $availableStmt->fetchAll();
         owner_reply(200, ['success'=>true,'applications'=>$q->fetchAll(),'available'=>$available]);
@@ -132,7 +133,7 @@ try {
         if (mb_strlen($name) > 120 || mb_strlen($phone) > 40 || mb_strlen($address) > 255 || mb_strlen($message) > 2000) owner_reply(422, ['success'=>false,'message'=>'One or more application fields are too long.']);
         $pdo->beginTransaction();
         try {
-            $pet = $pdo->prepare("SELECT pet_name FROM adoption_records WHERE id=? AND status IN ('Available','Pending') FOR UPDATE");
+            $pet = $pdo->prepare("SELECT pet_name FROM adoption_records WHERE id=? AND status IN ('Available','Pending','Returned') FOR UPDATE");
             $pet->execute([$adoptionId]); $listed = $pet->fetch();
             if (!$listed) { $pdo->rollBack(); owner_reply(409, ['success'=>false,'message'=>'This pet is no longer available for adoption.']); }
             $exists = $pdo->prepare("SELECT id FROM adoption_applications WHERE adoption_id=? AND user_id=? AND status='Pending'");
@@ -289,14 +290,14 @@ try {
                 if ($newPhoto) $photo = $newPhoto; elseif (!empty($data['remove_photo'])) $photo = null;
                 $pdo->prepare('UPDATE pets SET name=?,species=?,breed=?,age=?,gender=?,notes=?,photo_path=? WHERE id=?')
                     ->execute([$name, $species, $breed !== '' ? $breed : null, $age !== '' ? $age : null, $gender, $notes !== '' ? $notes : null, $photo, $petId]);
-                if ($photo !== $existing['photo_path']) delete_pet_photo($existing['photo_path']);
+                if ($photo !== $existing['photo_path']) delete_pet_photo($existing['photo_path'], $pdo);
                 owner_reply(200, ['success'=>true,'message'=>'Pet profile updated.','id'=>$petId]);
             }
             $prof = $pdo->prepare('SELECT full_name,phone,address FROM users WHERE id=?'); $prof->execute([$uid]); $pr = $prof->fetch() ?: [];
             $newId = db_insert($pdo, 'INSERT INTO pets (name,species,breed,owner_name,owner_email,owner_phone,address,age,gender,notes,photo_path,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$name, $species, $breed !== '' ? $breed : null, (string)($pr['full_name'] ?? $account['name'] ?? 'Pet Owner'), $email, (string)($pr['phone'] ?? ''), (string)($pr['address'] ?? ''), $age !== '' ? $age : null, $gender, $notes !== '' ? $notes : null, $newPhoto, $uid]);
             owner_reply(201, ['success'=>true,'message'=>'Pet added to your profile.','id'=>$newId]);
         } catch (Throwable $e) {
-            if ($newPhoto) delete_pet_photo($newPhoto); // do not leave an orphan file if the database write failed
+            if ($newPhoto) delete_pet_photo($newPhoto, $pdo); // do not leave an orphan file if the database write failed
             throw $e;
         }
     }
@@ -312,7 +313,7 @@ try {
         $hist->execute([$petId, $petId, $petId]);
         if ((int)$hist->fetchColumn() > 0) owner_reply(409, ['success'=>false,'message'=>'This pet has appointment or clinic medical history, so it cannot be deleted online. Please contact the clinic to archive it.']);
         $pdo->prepare('DELETE FROM pets WHERE id=?')->execute([$petId]);
-        delete_pet_photo($pet['photo_path']);
+        delete_pet_photo($pet['photo_path'], $pdo);
         owner_reply(200, ['success'=>true,'message'=>'Pet deleted.']);
     }
 
@@ -350,7 +351,7 @@ try {
             try { $newUpload = save_pet_photo($_FILES['photo'], 'user_'); $newAvatar = $newUpload; }
             catch (RuntimeException $e) { owner_reply(422, ['success'=>false,'message'=>$e->getMessage()]); }
         }
-        if (!empty($data['remove_photo']) && $data['remove_photo'] === '1') { $newAvatar = null; if ($newUpload) delete_pet_photo($newUpload); $newUpload = null; }
+        if (!empty($data['remove_photo']) && $data['remove_photo'] === '1') { $newAvatar = null; if ($newUpload) delete_pet_photo($newUpload, $pdo); $newUpload = null; }
         $pdo->beginTransaction();
         try {
             $versionUpdate = $pdo->prepare('UPDATE users SET full_name=?,email=?,phone=?,address=?,avatar_path=?,password_reset_token_hash=NULL,password_reset_expires=NULL,auth_version=auth_version+1 WHERE id=? RETURNING auth_version');
@@ -361,14 +362,14 @@ try {
             $pdo->commit();
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            if ($newUpload) delete_pet_photo($newUpload);
+            if ($newUpload) delete_pet_photo($newUpload, $pdo);
             throw $e;
         }
         $_SESSION['account']['name'] = $name; $_SESSION['account']['full_name'] = $name; $_SESSION['account']['email'] = $newEmail;
         $_SESSION['account']['avatar_path'] = $newAvatar;
         // Refresh this session after revoking other sessions on profile changes.
         $_SESSION['account']['auth_version'] = $updatedAuthVersion;
-        if ($newAvatar !== $oldAvatar) delete_pet_photo($oldAvatar);
+        if ($newAvatar !== $oldAvatar) delete_pet_photo($oldAvatar, $pdo);
         owner_reply(200, ['success'=>true,'user'=>['name'=>$name,'email'=>$newEmail,'phone'=>$phone,'address'=>$address,'avatar_path'=>$newAvatar,'username'=>(string)($account['username'] ?? '')]]);
     }
 

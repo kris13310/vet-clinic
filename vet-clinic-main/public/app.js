@@ -182,6 +182,7 @@ const petTile = (p, i = 0) => {
 const byTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
 
 let staffNotifPoll = null;
+let medicalReportCache = [];
 let state = {
   user: null,
   page: "dashboard",
@@ -256,7 +257,7 @@ function login() {
       <label>Username<span class="field"><i>${ICON.user}</i><input name="u" autocomplete="username" placeholder="Enter your username" maxlength="50" required></span></label>
       <label>Password<span class="field"><i>${ICON.lock}</i><input name="p" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="8" maxlength="72"><button type="button" class="eye" id="eye" aria-label="Show password">${ICON.eye}</button></span></label>
       <label id="confirm-wrap" class="hidden">Confirm password<span class="field"><i>${ICON.lock}</i><input name="confirm" type="password" autocomplete="new-password" placeholder="Re-enter your password" maxlength="72"></span></label>
-      <div class="opts" id="login-options"><label class="chk"><input type="checkbox" name="r"> Remember me</label><a href="#" id="fp">Forgot password?</a></div>
+      <div class="opts" id="login-options"><label class="chk"><input type="checkbox" name="r"> Remember me</label><span class="sub">Forgot your password? Contact the clinic administrator.</span></div>
       <div class="err" id="err" role="alert"></div><button class="signin" id="submit-auth">${ICON.signin} Sign In</button>
       <p class="sub" style="margin-bottom:0"><span id="switch-label">Don't have an account?</span> <a href="#" id="switch-auth" style="color:var(--p);font-weight:600;text-decoration:none">Create account</a></p>
       <div class="notice">${ICON.lock.replace('width="17" height="17"', 'width="13" height="13"')} Passwords are stored securely using server-side hashing.</div>
@@ -278,7 +279,6 @@ function login() {
   }
   $('#switch-auth').onclick = e => { e.preventDefault(); setMode(authMode === 'login' ? 'signup' : 'login'); };
   $('#eye').onclick = () => { const show=f.p.type==='password'; f.p.type=show?'text':'password'; $('#eye').innerHTML=show?ICON.eyeOff:ICON.eye; };
-  $('#fp').onclick = e => { e.preventDefault(); showForgot(); };
   $('#help').onclick = () => alert('Need help? Contact your system administrator.');
   f.onsubmit = async e => {
     e.preventDefault(); const err=$('#err'), btn=$('#submit-auth'); err.textContent='';
@@ -316,97 +316,6 @@ function login() {
   setMode('login');
 }
 
-
-/* ===== Password recovery ===== */
-function showForgot() {
-  const rp = $('.rp');
-  if (!rp) return;
-  rp.innerHTML = `<i class="bub b3"></i><form id="forgot-form" novalidate>
-    <div class="f-logo">${PAW("#3b2f5e")}</div>
-    <h1>Reset Password</h1>
-    <p class="sub">Enter the email address connected to your VETCARE account. We will send a secure reset link.</p>
-    <label>Email<span class="field"><i>${ICON.user}</i><input name="email" type="email" autocomplete="email" placeholder="Enter your email" maxlength="190" required></span></label>
-    <div class="err" id="f-err" role="alert"></div>
-    <button class="signin" id="forgot-submit">${ICON.signin} Send Reset Link</button>
-    <p class="sub" style="margin-bottom:0"><a href="#" id="back-to-login" style="color:var(--p);font-weight:600;text-decoration:none">Back to sign in</a></p>
-    <div class="notice">${ICON.lock.replace('width="17" height="17"', 'width="13" height="13"')} Reset links expire after 60 minutes and can only be used once.</div>
-  </form>`;
-  const f = document.getElementById('forgot-form');
-  const err = document.getElementById('f-err');
-  document.getElementById('back-to-login').onclick = e => { e.preventDefault(); login(); };
-  f.onsubmit = async e => {
-    e.preventDefault();
-    err.textContent = '';
-    err.style.color = '';
-    const email = f.elements.namedItem('email').value.trim();
-    if (!email) { err.textContent = 'Please enter your email address.'; return; }
-    const btn = document.getElementById('forgot-submit');
-    btn.disabled = true;
-    btn.textContent = 'Sending…';
-    try {
-      const result = await authRequest('forgot', { email });
-      err.style.color = 'var(--ok)';
-      err.textContent = result.message || 'If an account exists for that email, a reset link has been sent.';
-    } catch (error) {
-      err.textContent = error.message || 'Unable to send the reset link.';
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = `${ICON.signin} Send Reset Link`;
-    }
-  };
-}
-
-function showReset(prefillToken = '') {
-  const rp = $('.rp');
-  if (!rp) return;
-  rp.innerHTML = `<i class="bub b3"></i><form id="reset-form" novalidate>
-    <div class="f-logo">${PAW("#3b2f5e")}</div>
-    <h1>Choose a New Password</h1>
-    <p class="sub">Enter a new password for your VETCARE account.</p>
-    <label>Reset token<span class="field"><i>${ICON.lock}</i><input name="token" autocomplete="one-time-code" placeholder="Reset token" maxlength="64" value="${esc(prefillToken)}" required></span></label>
-    <label>New password<span class="field"><i>${ICON.lock}</i><input name="password" type="password" autocomplete="new-password" placeholder="8 to 72 characters" minlength="8" maxlength="72" required></span></label>
-    <label>Confirm password<span class="field"><i>${ICON.lock}</i><input name="confirm" type="password" autocomplete="new-password" placeholder="Enter the password again" maxlength="72" required></span></label>
-    <div class="err" id="r-err" role="alert"></div>
-    <button class="signin" id="reset-submit">${ICON.signin} Update Password</button>
-    <p class="sub" style="margin-bottom:0"><a href="#" id="back-to-login-2" style="color:var(--p);font-weight:600;text-decoration:none">Back to sign in</a></p>
-  </form>`;
-  const f = document.getElementById('reset-form');
-  const err = document.getElementById('r-err');
-  document.getElementById('back-to-login-2').onclick = e => { e.preventDefault(); login(); };
-  f.onsubmit = async e => {
-    e.preventDefault();
-    err.textContent = '';
-    const token = f.elements.namedItem('token').value.trim();
-    const password = f.elements.namedItem('password').value;
-    const confirm = f.elements.namedItem('confirm').value;
-    if (!/^[a-f0-9]{64}$/i.test(token)) { err.textContent = 'The reset token is invalid. Open the link from your email again or request a new one.'; return; }
-    if (password.length < 8) { err.textContent = 'Password must be at least 8 characters.'; return; }
-    if (password !== confirm) { err.textContent = 'Passwords do not match.'; return; }
-    const btn = document.getElementById('reset-submit');
-    btn.disabled = true;
-    btn.textContent = 'Updating…';
-    try {
-      const result = await authRequest('reset', { token, password });
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
-      login();
-      const loginError = $('#err');
-      if (loginError) {
-        loginError.style.color = 'var(--ok)';
-        loginError.textContent = result.message || 'Password updated. You can now sign in.';
-      }
-    } catch (error) {
-      err.textContent = error.message || 'Unable to update the password.';
-      btn.disabled = false;
-      btn.innerHTML = `${ICON.signin} Update Password`;
-    }
-  };
-}
-function openPasswordResetFromLink() {
-  const match = location.hash.match(/^#reset-token=([a-f0-9]{64})$/i);
-  if (!match) return;
-  if (!$('.rp')) login();
-  showReset(match[1]);
-}
 
 /* ===== App shell ===== */
 const NAV = [
@@ -652,9 +561,9 @@ function apptActions(a) {
   const b = (act, label, cls = "", title = "") => `<button class="btn ${cls}" data-act="${act}" data-i="${a.dbId}" title="${title || label}">${label}</button>`;
   const isVet = state.account?.role === 'Veterinarian' && Number(a.veterinarianId) === Number(state.account.id);
   const report = isVet && a.status === 'In Progress' ? b('medical-report', '🩺 Medical Report', 'ghost') : '';
-  if (a.status === "Pending") return b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost") + report;
-  if (a.status === "Confirmed") return b("start-appointment", "▶ Start", "ghost") + report + b("reschedule-appointment", "🔄 Reschedule", "ghost");
-  if (a.status === "In Progress") return report;
+  if (a.status === "Pending") return isVet ? '<small>Awaiting clinic confirmation</small>' : b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "Confirmed") return isVet ? b("start-appointment", "▶ Start", "ghost") : state.account?.role === "Veterinarian" ? '<small>Assigned to another veterinarian</small>' : b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "In Progress") return report || '<small>Visit in progress with assigned veterinarian</small>';
   return report || `<small>Clinic action: ${esc(a.status)}</small>`;
 }
 function openMedicalReport(dbId) {
@@ -1083,6 +992,7 @@ function pAdopt() {
     ["Available", "g"],
     ["Pending", "y"],
     ["Adopted", "b"],
+    ["Returned", "c"],
   ];
   const rows = D.adoption
     .map((a, i) => ({ ...a, i }))
@@ -1095,12 +1005,15 @@ function pAdopt() {
             .toLowerCase()
             .includes(q)),
     );
+  const appRole = (state.account && state.account.role) || "";
   const primary = (a) =>
     a.status === "Available"
       ? '<span class="mu">Open for owner applications</span>'
       : a.status === "Pending"
         ? '<span class="mu">Application under review</span>'
-        : '<button class="btn" disabled>Adopted ✓</button>';
+        : a.status === "Adopted"
+          ? '<button class="btn" disabled>Adopted ✓</button>' + (appRole === "Administrator" ? '<button class="btn ghost" data-act="adoption-return" data-i="' + a.id + '">Mark Returned</button>' : '')
+          : '<span class="mu">Returned to clinic · open for applications</span>';
   const allApps = D.adoptionApplications || [];
   const applicationHtml = allApps.map(a => '<article class="card" style="margin:10px 0;padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(a.pet_name) + '</b><span class="tag">' + esc(a.status) + '</span></div><p class="mu">' + esc(a.applicant_name) + ' · ' + esc(a.email) + ' · ' + esc(a.phone) + '</p><p>' + esc(a.address) + '</p><p>' + esc(a.message || 'No additional message.') + '</p>' + (a.staff_notes ? '<p><b>Clinic note:</b> ' + esc(a.staff_notes) + '</p>' : '') + (a.status === 'Pending' ? '<button class="btn" data-act="adoption-review" data-k="Approved" data-i="' + a.id + '">Approve</button> <button class="btn red" data-act="adoption-review" data-k="Rejected" data-i="' + a.id + '">Reject</button>' : '') + '</article>').join("") || '<div class="card">' + empty("No adoption applications yet.") + '</div>';
   $("#content").innerHTML = `
@@ -1150,6 +1063,50 @@ function pUsers() {
 }
 
 /* ===== Medical report history for clinic staff ===== */
+async function showMedicalReportHistory(id) {
+  const m = modal('<div class="medical-history-dialog"><h2>Medical report revision history</h2><p class="mu">Earlier saved versions are kept here for reference.</p><div id="medical-history-content" class="mu">Loading revision history…</div><div class="acts"><button type="button" class="btn ghost" data-x>Close</button></div></div>');
+  const target = m.querySelector('#medical-history-content');
+  try {
+    const result = await apiJson('api/medical_reports.php?action=history&id=' + encodeURIComponent(id));
+    const rows = Array.isArray(result.history) ? result.history : [];
+    target.className = '';
+    target.innerHTML = rows.length ? rows.map((row,index) => {
+      const s = row.report_snapshot || {};
+      const fields = [['Diagnosis',s.diagnosis],['Symptoms',s.symptoms],['Observations',s.observations],['Treatment',s.treatment],['Medication',s.medication],['Recommendations',s.recommendations],['Follow-up',s.follow_up_date || 'Not scheduled']];
+      return '<section class="card" style="margin:10px 0;padding:12px"><b>Revision ' + (rows.length-index) + '</b><p class="mu">' + esc(String(row.revision_at || '').replace('T',' ').replace('Z',' UTC')) + '</p><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || '—') + '</p></section>').join('') + '</div></section>';
+    }).join('') : '<p class="mu">No previous revisions. This report has not been edited since it was first saved.</p>';
+  } catch (error) { target.className = 'err'; target.textContent = error.message || 'Could not load revision history.'; }
+}
+
+async function openMedicalReportEdit(reportId) {
+  const report = medicalReportCache.find(r => Number(r.id) === Number(reportId));
+  if (!report) return alert('This report is no longer loaded. Refresh the page and try again.');
+  if (state.account?.role !== 'Veterinarian' || Number(report.veterinarian_id) !== Number(state.account.id)) {
+    return alert('Only the veterinarian who authored this report can revise it.');
+  }
+  const m = modal(`<form><h2>Edit Medical Report</h2><p class="mu"><b>${esc(report.pet_name || 'Pet')}</b> · ${esc(fmtDate(String(report.appointment_date || '').slice(0,10)))}</p>
+    <p class="mu">Saving changes creates a revision so the previous report remains available in history.</p>
+    <div class="fg">
+      <label>Diagnosis<textarea name="diagnosis" required maxlength="5000" rows="3">${esc(report.diagnosis || '')}</textarea></label>
+      <label>Symptoms<textarea name="symptoms" required maxlength="5000" rows="3">${esc(report.symptoms || '')}</textarea></label>
+      <label>Observations<textarea name="observations" maxlength="5000" rows="3">${esc(report.observations || '')}</textarea></label>
+      <label>Treatment<textarea name="treatment" required maxlength="5000" rows="3">${esc(report.treatment || '')}</textarea></label>
+      <label>Medication<textarea name="medication" maxlength="5000" rows="3">${esc(report.medication || '')}</textarea></label>
+      <label>Recommendations<textarea name="recommendations" maxlength="5000" rows="3">${esc(report.recommendations || '')}</textarea></label>
+      <label>Follow-up date<input type="date" name="follow_up_date" min="${TODAY_ISO}" value="${esc(String(report.follow_up_date || '').slice(0,10))}"></label>
+    </div><div class="err" id="report-edit-error"></div><div class="acts"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn" id="report-edit-save">Save Revision</button></div></form>`);
+  const form = $('form', m), error = $('#report-edit-error', m), button = $('#report-edit-save', m);
+  form.onsubmit = async event => {
+    event.preventDefault(); button.disabled = true; error.textContent = 'Saving revision…';
+    try {
+      const response = await fetch('api/medical_reports.php?action=save', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointment_id:Number(report.appointment_id),...Object.fromEntries(new FormData(form))})});
+      const result = await response.json().catch(() => ({success:false,message:'Invalid server response.'}));
+      if (!response.ok || !result.success) throw new Error(result.message || 'Unable to save revision.');
+      m.remove(); await pMedicalReports(); toast(result.message || 'Medical report revision saved.');
+    } catch (err) { error.textContent = err.message; button.disabled = false; }
+  };
+}
+
 async function pMedicalReports() {
   const content = $("#content");
   if (!content) return;
@@ -1158,9 +1115,10 @@ async function pMedicalReports() {
   try {
     const result = await apiJson("api/medical_reports.php?action=list");
     const reports = Array.isArray(result.reports) ? result.reports : [];
+    medicalReportCache = reports;
     const cards = reports.map(r => {
       const fields = [["Diagnosis",r.diagnosis],["Symptoms",r.symptoms],["Observations",r.observations],["Treatment",r.treatment],["Medication",r.medication],["Recommendations",r.recommendations],["Follow-up",r.follow_up_date ? fmtDate(r.follow_up_date) : "Not scheduled"]];
-      return '<article class="card medical-report-card"><div class="medical-report-head"><div><span class="badge g">Report saved</span><h3>' + esc(r.pet_name || "Pet record") + '</h3><p class="mu">' + esc(fmtDate(String(r.appointment_date || "").slice(0,10))) + ' · ' + esc(fmtTime(String(r.appointment_time || "").slice(0,5))) + '</p></div><div class="medical-report-vet"><small>Veterinarian</small><b>' + esc(r.veterinarian_name || "Not recorded") + '</b></div></div><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || "—") + '</p></section>').join("") + '</div></article>';
+      return '<article class="card medical-report-card"><div class="medical-report-head"><div><span class="badge g">Report saved</span><h3>' + esc(r.pet_name || "Pet record") + '</h3><p class="mu">' + esc(fmtDate(String(r.appointment_date || "").slice(0,10))) + ' · ' + esc(fmtTime(String(r.appointment_time || "").slice(0,5))) + '</p></div><div class="medical-report-vet"><small>Veterinarian</small><b>' + esc(r.veterinarian_name || "Not recorded") + '</b></div></div><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || "—") + '</p></section>').join("") + '</div><div class="acts"><button type="button" class="btn ghost" data-act="medical-report-history" data-i="' + Number(r.id) + '">View revision history</button>' + (state.account?.role === 'Veterinarian' && Number(r.veterinarian_id) === Number(state.account.id) ? '<button type="button" class="btn" data-act="edit-medical-report" data-i="' + Number(r.id) + '">Edit report</button>' : '') + '</div></article>';
     }).join("");
     content.innerHTML = '<div class="top"><div><p class="mu">' + plural(reports.length, "medical report") + '</p><h2>Medical Reports</h2><p class="mu">Consultation records submitted by veterinarians.</p></div><button class="btn ghost" data-act="reload-medical-reports">↻ Refresh</button></div>' + (cards ? '<div class="medical-report-grid">' + cards + '</div>' : '<div class="card"><div class="empty">🩺<br>No medical reports yet.</div></div>');
   } catch (error) {
@@ -1196,15 +1154,37 @@ async function pProfile() {
       <label>Address<textarea name="address" maxlength="255" rows="3">${esc(u.address||'')}</textarea></label>
       <input type="hidden" name="remove_photo" value="0"><div class="acts"><span class="mu" id="staff-profile-msg"></span><button class="btn">Save Profile</button></div></form>`;
     const f=$("#staff-profile-form"),photo=$("#staff-profile-photo"),preview=$("#staff-profile-preview");
+    let profilePreviewUrl = null;
+    const clearProfilePreview = () => { if (profilePreviewUrl) { URL.revokeObjectURL(profilePreviewUrl); profilePreviewUrl = null; } };
     photo.onchange=async()=>{
       const file=photo.files?.[0];if(!file)return;const msg=$("#staff-profile-msg");
       if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){photo.value="";msg.textContent="Choose a JPG, PNG or WebP image up to 2 MB.";return;}
       msg.textContent="Opening picture editor…";
-      try{const cropped=await cropPetImage(file);if(!cropped){photo.value="";msg.textContent="Picture editing cancelled.";return;}if(typeof DataTransfer==="undefined")throw new Error("Please update your browser to use the picture editor.");const dt=new DataTransfer();dt.items.add(cropped);photo.files=dt.files;if(!photo.files.length)throw new Error("The edited picture could not be attached.");preview.innerHTML=`<img class="staff-profile-avatar-img" src="${URL.createObjectURL(cropped)}" alt="Profile preview">`;f.elements.remove_photo.value="0";msg.textContent="";}
-      catch(error){photo.value="";msg.textContent=error.message||"Could not edit this picture."; }
+      try{
+        const cropped=await cropPetImage(file);
+        if(!cropped){photo.value="";msg.textContent="Picture editing cancelled.";return;}
+        if(typeof DataTransfer==="undefined")throw new Error("Please update your browser to use the picture editor.");
+        const dt=new DataTransfer();dt.items.add(cropped);photo.files=dt.files;
+        if(!photo.files.length)throw new Error("The edited picture could not be attached.");
+        clearProfilePreview();profilePreviewUrl=URL.createObjectURL(cropped);
+        preview.innerHTML=`<img class="staff-profile-avatar-img" src="${profilePreviewUrl}" alt="Profile preview">`;
+        f.elements.remove_photo.value="0";msg.textContent="";
+      } catch(error){photo.value="";msg.textContent=error.message||"Could not edit this picture.";}
     };
-    $("#staff-profile-remove").onclick=()=>{photo.value="";f.elements.remove_photo.value="1";const initials=(f.elements.full_name.value||"U").split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();preview.innerHTML=`<span class="staff-profile-avatar-initials">${esc(initials)}</span>`;};
-        f.onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("#staff-profile-msg").textContent="Saving…";try{const saved=await apiJson("api/profile.php?action=save",new FormData(f));state.account={...state.account,name:saved.user.full_name,full_name:saved.user.full_name,email:saved.user.email,avatar_path:saved.user.avatar_path};showSaveSuccess("Profile updated.");buildShell();render();}catch(err){$("#staff-profile-msg").textContent=err.message;b.disabled=false;}};
+    $("#staff-profile-remove").onclick=()=>{
+      clearProfilePreview();photo.value="";f.elements.remove_photo.value="1";
+      const initials=(f.elements.full_name.value||"U").split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
+      preview.innerHTML=`<span class="staff-profile-avatar-initials">${esc(initials)}</span>`;
+    };
+    f.onsubmit=async e=>{
+      e.preventDefault();const b=e.submitter;b.disabled=true;$("#staff-profile-msg").textContent="Saving…";
+      try{
+        const saved=await apiJson("api/profile.php?action=save",new FormData(f));
+        clearProfilePreview();
+        state.account={...state.account,name:saved.user.full_name,full_name:saved.user.full_name,email:saved.user.email,avatar_path:saved.user.avatar_path};
+        showSaveSuccess("Profile updated.");buildShell();render();
+      }catch(err){$("#staff-profile-msg").textContent=err.message;b.disabled=false;}
+    };
   } catch(e) { $("#content").innerHTML=`<div class="card">${esc(e.message)}</div>`; }
   finally { if (typeof window.finishAppLoading === 'function') window.finishAppLoading(); }
 }
@@ -1221,6 +1201,7 @@ function pSettings() {
       <section class="card sform settings-display"><h3>Appearance</h3><p class="mu">Choose how the clinic portal looks on this device.</p>
         <div class="settings-mode-row"><div><b>Color mode</b><p class="mu">Switch between light and dark appearance.</p></div><button class="theme-toggle" type="button" data-theme-toggle="1">☾ Dark mode</button></div>
       </section>
+      <section class="card sform settings-display"><h3>Need help?</h3><p class="mu">Contact the veterinary office for help with your pet records.</p></section>
       <section class="card sform settings-display settings-logout-card"><h3>Account</h3><p class="mu">End your current administrator or staff session on this device.</p>
         <div class="settings-logout-row"><div><b>Log out</b><p class="mu">You will be asked to confirm before signing out.</p></div><button class="btn red" type="button" data-act="logout">Log out</button></div>
       </section>
@@ -1433,19 +1414,32 @@ function form(k, i) {
   );
   if (k === "pets" || k === "adoption") {
     const file = $("#pp-file", m), prev = $("#pp-prev", m), frm = $("form", m);
+    let previewObjectUrl = null;
+    const clearPhotoPreview = () => { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } };
+    const closeModal = m.close;
+    m.close = () => { clearPhotoPreview(); closeModal(); };
+    m.clearPhotoPreview = clearPhotoPreview;
     $("#pp-choose", m).onclick = () => file.click();
     const rmv = $("#pp-remove", m);
-    if (rmv) rmv.onclick = () => { file.value = ""; frm.elements.remove_photo.value = "1"; prev.innerHTML = tile(r.species, 0); rmv.remove(); };
+    if (rmv) rmv.onclick = () => { clearPhotoPreview(); file.value = ""; frm.elements.remove_photo.value = "1"; prev.innerHTML = tile(r.species, 0); rmv.remove(); };
     file.onchange = async () => {
-      const f = file.files[0]; if (!f) return;
-      if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { file.value = ""; return ($("#ferr", m).textContent = "Only JPG, PNG or WebP pictures are allowed."); }
-      if (f.size > 2 * 1024 * 1024) { file.value = ""; return ($("#ferr", m).textContent = "That picture is larger than 2 MB."); }
+      const selected = file.files[0]; if (!selected) return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) { file.value = ""; return ($("#ferr", m).textContent = "Only JPG, PNG or WebP pictures are allowed."); }
+      if (selected.size > 2 * 1024 * 1024) { file.value = ""; return ($("#ferr", m).textContent = "That picture is larger than 2 MB."); }
       $("#ferr", m).textContent = "Opening picture editor…";
-      const cropped = await cropPetImage(f);
-      if (!cropped) { file.value = ""; $("#ferr", m).textContent = "Picture editing cancelled."; return; }
-      const transfer = new DataTransfer(); transfer.items.add(cropped); file.files = transfer.files;
-      $("#ferr", m).textContent = ""; frm.elements.remove_photo.value = "0";
-      prev.innerHTML = `<span class="tile has-img"><img src="${URL.createObjectURL(cropped)}" alt=""></span>`;
+      try {
+        const cropped = await cropPetImage(selected);
+        if (!cropped) { file.value = ""; $("#ferr", m).textContent = "Picture editing cancelled."; return; }
+        if (typeof DataTransfer === "undefined") throw new Error("Your browser cannot attach the edited picture. Please update your browser.");
+        const transfer = new DataTransfer(); transfer.items.add(cropped); file.files = transfer.files;
+        if (!file.files || !file.files.length) throw new Error("The edited picture could not be attached. Please choose it again.");
+        clearPhotoPreview(); previewObjectUrl = URL.createObjectURL(cropped);
+        $("#ferr", m).textContent = ""; frm.elements.remove_photo.value = "0";
+        prev.innerHTML = `<span class="tile has-img"><img src="${previewObjectUrl}" alt="Selected picture"></span>`;
+      } catch (error) {
+        file.value = "";
+        $("#ferr", m).textContent = error.message || "Could not open the picture editor.";
+      }
     };
   }
   $("form", m).onsubmit = async (e) => {
@@ -1463,6 +1457,7 @@ function form(k, i) {
     if (typeof window.showAppLoading === 'function') window.showAppLoading(edit ? 'Saving your changes…' : 'Creating your record…');
     try {
       const res = await saveRecord(k, v, edit ? D[k][i] : null, submittedFormData);
+      m.clearPhotoPreview?.();
       m.remove();
       await reloadAfter(k);
       showSaveSuccess(res.message || (edit ? "Changes saved." : "Record added."));
@@ -1546,6 +1541,8 @@ async function reviewAdoptionApplication(id, decision) {
 function act(a, k, i) {
   if (a === 'reload-appointments') { state.apptDbLoaded = false; state.apptLoadError = ''; render(); }
   else if (a === 'reload-medical-reports') { pMedicalReports(); }
+  else if (a === 'medical-report-history') { showMedicalReportHistory(i); }
+  else if (a === 'edit-medical-report') { openMedicalReportEdit(i); }
   else if (a === 'approve-appointment') { updateAppointmentStatus(i, 'Confirmed').catch(e => alert(e.message)); }
   else if (a === 'decline-appointment') { if (confirm('Reject this appointment request? The time slot will become available again.')) updateAppointmentStatus(i, 'Cancelled').catch(e => alert(e.message)); }
   else if (a === 'avail-add') { openClosureForm(); }
@@ -1553,7 +1550,6 @@ function act(a, k, i) {
   else if (a === 'avail-del') { if (confirm('Remove this closure? Owners will be able to book that time again.')) availRequest('delete', { id: i }).then((r) => { state.avail = null; state.availError = ''; state.holi = null; pAvail(); toast(r.message); }).catch((e) => alert(e.message)); }
   else if (a === 'start-appointment') { updateAppointmentStatus(i, 'In Progress').catch(e => alert(e.message)); }
   else if (a === 'medical-report') { openMedicalReport(i); }
-  else if (a === 'complete-appointment') { if (confirm('Mark this appointment as completed?')) updateAppointmentStatus(i, 'Completed').catch(e => alert(e.message)); }
   else if (a === 'reschedule-appointment') { openReschedule(i); }
   else if (a === 'owner-retry') { loadOwnerData().then(renderOwnerDashboard); }
   else if (a === 'reload-users') { state.usersLoading = false; render(); }
@@ -1564,6 +1560,11 @@ function act(a, k, i) {
   else if (a === "view") detail(k, i);
   else if (a === "del") remove(k, i);
   else if (a === "adoption-review") { reviewAdoptionApplication(i, k); }
+  else if (a === "adoption-return") {
+    if (confirm("Mark this adopted pet as returned to the clinic? It will become available for new adoption applications.")) {
+      recordRequest("adoption", "status", {id:i,status:"Returned"}).then(async r => { await loadRecordsFromDatabase(); toast(r.message); refresh(); }).catch(e => alert(e.message));
+    }
+  }
   else if (a === "logout") {
     const m = modal(`<div class="logout-confirm-dialog">
       <div class="logout-confirm-icon" aria-hidden="true">↪</div>
@@ -1663,11 +1664,11 @@ app.addEventListener("keydown", (e) => {
         if (!document.hidden && state.account && state.account.role !== 'Pet Owner') refreshStaffNotificationBadge();
       }, 40000);
     }
-    openPasswordResetFromLink();
+
   } catch (error) {
     state.user = null;
     login();
-    openPasswordResetFromLink();
+
   } finally {
     if (window.appLoadingFailsafe) clearTimeout(window.appLoadingFailsafe);
     if (typeof window.finishAppLoading === 'function') window.finishAppLoading();

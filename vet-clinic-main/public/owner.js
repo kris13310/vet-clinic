@@ -111,7 +111,7 @@ function renderOwnerDashboard() {
   const navHtml = nav.map(([id, ic, label, n]) => `<button class="ov-nav ${page === id ? 'active' : ''}" data-go="${id}"><span class="ov-nav-ic">${ic}</span><span class="ov-nav-t">${label}</span>${n ? `<em ${id === 'owner-notifications' ? 'id="ov-nav-notif"' : ''}>${n > 99 ? '99+' : n}</em>` : (id === 'owner-notifications' ? '<em id="ov-nav-notif" hidden></em>' : '')}</button>`).join('');
   const builders = { 'owner-home': ovPageHome, 'owner-appointments': ovPageAppointments, 'owner-pets': ovPagePets, 'owner-notifications': ovPageNotifications, 'owner-records': ovPageRecords, 'owner-adoption': ovPageAdoption, 'owner-profile': ovPageProfile, 'owner-settings': ovPageSettings };
 
-  app.innerHTML = `<div class="ov-app${clinicThemeMode("owner") ? " theme-dark" : ""}">
+  app.innerHTML = `<div class="ov-app${clinicThemeMode() === "dark" ? " theme-dark" : ""}">
     <aside class="ov-side" aria-label="Main navigation">
       <div class="ov-brand"><span class="ov-brand-mark">🐾</span><span><b>Olongapo Vet</b><small>Pet Owner Portal</small></span></div>
       <div class="ov-side-label">MY SPACE</div>
@@ -421,17 +421,16 @@ function ovPagePets() {
   const pets = ownerData.pets;
   const cards = pets.map(p => {
     const next = ownerData.appointments.filter(a => a.pet_id == p.id && ovIsActive(a) && String(a.appointment_date).slice(0, 10) >= ownerToday()).sort((a, b) => (String(a.appointment_date) + a.appointment_time).localeCompare(String(b.appointment_date) + b.appointment_time))[0];
-    return `<article class="ov-pet ov-pet-redesign">
-      <div class="ov-pet-ph ov-pet-cover">${petImg(p)}<span class="ov-pill">${ownerIcon(p.species)} ${esc(p.species)}</span><span class="ov-pet-cover-label">PET PROFILE</span></div>
-      <div class="ov-pet-b ov-pet-redesign-body">
-        <div class="ov-pet-identity"><div><h3>${esc(p.name)}</h3><p>${esc(p.breed || 'Breed not set')}</p></div><span class="ov-pet-vax-state v-${ovSlug(ovPetVax(p))}">${esc(ovPetVax(p))}</span></div>
-        <div class="ov-chips ov-pet-facts"><span><i>🎂</i> ${esc(p.age || 'Age not set')}</span><span><i>${p.gender === 'Male' ? '♂' : p.gender === 'Female' ? '♀' : '⚧'}</i> ${esc(p.gender || 'Unknown')}</span></div>
+    return `<article class="ov-pet">
+      <div class="ov-pet-ph">${petImg(p)}<span class="ov-pill">${ownerIcon(p.species)} ${esc(p.species)}</span></div>
+      <div class="ov-pet-b"><h3>${esc(p.name)}</h3><p>${esc(p.breed || 'Breed not set')}</p>
+        <div class="ov-chips"><span>🎂 ${esc(p.age || 'Age not set')}</span><span>${p.gender === 'Male' ? '♂' : p.gender === 'Female' ? '♀' : '⚧'} ${esc(p.gender || 'Unknown')}</span><span class="ov-vchip v-${ovSlug(ovPetVax(p))}">💉 ${esc(ovPetVax(p))}</span></div>
         ${ownerData.doctor ? `<div class="ov-pet-doc">🩺 Veterinarian in charge: <b>${esc(drName(ownerData.doctor.name))}</b></div>` : ''}
-        <div class="ov-pet-next ov-pet-next-redesign"><span class="ov-pet-next-icon">📅</span><span><small>NEXT VISIT</small>${next ? `<b>${esc(ownerDate(next.appointment_date))} · ${esc(ownerTime(next.appointment_time))}</b>` : '<b>No upcoming visit</b>'}</span></div>
+        <div class="ov-pet-next">${next ? `📅 Next visit: <b>${esc(ownerDate(next.appointment_date))}, ${esc(ownerTime(next.appointment_time))}</b>` : 'No upcoming visit'}</div>
         ${p.notes ? `<p class="ov-pet-notes">${esc(p.notes)}</p>` : ''}</div>
-      <div class="ov-pet-a ov-pet-redesign-actions"><span>Manage this pet</span><details class="ov-pet-menu"><summary aria-label="More pet actions" title="More actions">⋮</summary><div class="ov-pet-menu-list"><button data-oact="pet-view" data-v="${p.id}">View profile</button><button data-oact="pet-edit" data-v="${p.id}">Edit details</button><button class="danger" data-oact="pet-del" data-v="${p.id}">Delete pet</button></div></details></div></article>`;
+      <div class="ov-pet-a"><details class="ov-pet-menu"><summary aria-label="More pet actions" title="More actions">⋮</summary><div class="ov-pet-menu-list"><button data-oact="pet-view" data-v="${p.id}">View</button><button data-oact="pet-edit" data-v="${p.id}">Edit</button><button class="danger" data-oact="pet-del" data-v="${p.id}">Delete</button></div></details></div></article>`;
   }).join('');
-  return `<div class="ov-intro ov-pets-intro"><div><span class="ov-eyebrow">YOUR COMPANIONS</span><h2>Pet Profiles</h2><p>Add, update and manage the pets connected to your account.</p><span class="ov-pets-count">${esc(plural(pets.length, 'pet'))} registered</span></div><button class="ov-btn ov-pets-add" data-oact="pet-add">＋ Add pet</button></div>
+  return `<div class="ov-intro"><div><span class="ov-eyebrow">YOUR COMPANIONS</span><h2>Pet Profiles</h2><p>Add, update and manage the pets connected to your account. ${esc(plural(pets.length, 'pet'))} registered.</p></div><button class="ov-btn" data-oact="pet-add">＋ Add pet</button></div>
     ${pets.length ? `<div class="ov-petgrid">${cards}</div>` : `<section class="ov-card"><div class="ov-empty"><span>🐾</span><b>No pets yet</b><p>Add your first pet to start booking appointments and keeping their records in one place.</p><button class="ov-btn" data-oact="pet-add">＋ Add your first pet</button></div></section>`}`;
 }
 
@@ -454,10 +453,14 @@ function ovPetForm(pet) {
     <div class="ov-err" id="ov-pet-err" role="alert"></div>
     <div class="ov-actions"><button type="button" class="ov-btn ghost" data-close>Cancel</button><button class="ov-btn" type="submit" id="ov-pet-save">${edit ? 'Save changes' : 'Add pet'}</button></div></form>`, true);
   const file = $('#ov-file', m), prev = $('#ov-prev', m), err = $('#ov-photo-err', m), form = $('#ov-petform', m);
+  let previewObjectUrl = null;
+  const clearPreviewObjectUrl = () => { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } };
+  const closeModal = m.close;
+  m.close = () => { clearPreviewObjectUrl(); closeModal(); };
   const species = () => form.elements.namedItem('species').value;
   $('#ov-choose', m).onclick = () => file.click();
   const rm = $('#ov-removephoto', m);
-  if (rm) rm.onclick = () => { file.value = ''; form.elements.namedItem('remove_photo').value = '1'; prev.innerHTML = petImg({ species: species() }, 'xl'); rm.remove(); err.textContent = ''; };
+  if (rm) rm.onclick = () => { clearPreviewObjectUrl(); file.value = ''; form.elements.namedItem('remove_photo').value = '1'; prev.innerHTML = petImg({ species: species() }, 'xl'); rm.remove(); err.textContent = ''; };
   file.onchange = async () => {
     err.textContent = ''; const f = file.files[0]; if (!f) return;
     if (!PHOTO_OK.includes(f.type)) { err.textContent = 'Only JPG, PNG or WebP pictures are allowed.'; file.value = ''; return; }
@@ -473,7 +476,7 @@ function ovPetForm(pet) {
       if (!file.files || !file.files.length) throw new Error('The edited picture could not be attached. Please choose it again.');
       err.textContent = '';
       form.elements.namedItem('remove_photo').value = '0';
-      prev.innerHTML = `<img class="ov-pimg xl" alt="Selected picture" src="${URL.createObjectURL(cropped)}">`;
+      clearPreviewObjectUrl(); previewObjectUrl = URL.createObjectURL(cropped); prev.innerHTML = `<img class="ov-pimg xl" alt="Selected picture" src="${previewObjectUrl}">`;
     } catch (error) {
       console.error('Pet Owner picture editor failed:', error);
       file.value = '';
@@ -531,7 +534,7 @@ function ovPageRecords() {
 function ovPageAdoption() {
   const apps = ownerData.adoption_applications || [];
   const cards = apps.map(a => `<article class="ov-card" style="margin-bottom:14px"><div class="ov-who">${a.photo_path ? `<img class="ov-pimg" src="${esc(a.photo_path)}" alt="">` : '<span class="ov-avatar">🐾</span>'}<div><b>${esc(a.pet_name)}</b><small>${esc([a.species,a.breed].filter(Boolean).join(' · '))}</small></div><span class="ov-status ov-s-${ovSlug(a.application_status)}">${esc(a.application_status)}</span></div><p class="ov-hint">Applied ${esc(ownerDate(a.applied_at))}</p>${a.message ? `<p>${esc(a.message)}</p>` : ''}${a.staff_notes ? `<p><b>Clinic note:</b> ${esc(a.staff_notes)}</p>` : ''}${a.application_status === 'Pending' ? `<div class="ov-actions"><button class="ov-btn danger" data-oact="adoption-withdraw" data-v="${a.application_id}">Withdraw application</button></div>` : ''}</article>`).join('');
-  const available = (ownerData.available_adoptions || []).map(p => `<article class="ov-pet"><div class="ov-pet-ph">${p.photo_path ? `<img class="ov-pimg" src="${esc(p.photo_path)}" alt="${esc(p.pet_name)}">` : '<span class="ov-avatar lg">🐾</span>'}</div><div class="ov-pet-b"><h3>${esc(p.pet_name)}</h3><p>${esc([p.species,p.breed,p.age].filter(Boolean).join(' · '))}</p><p>${esc(p.reason || 'Ready for a loving home')}</p><small>Health: ${esc(p.health_status || 'Unknown')}</small></div><div class="ov-pet-a"><button class="ov-btn" data-oact="adoption-apply" data-v="${p.id}">Apply to adopt</button></div></article>`).join('');
+  const available = (ownerData.available_adoptions || []).map(p => `<article class="ov-pet"><div class="ov-pet-ph">${p.photo_path ? `<img class="ov-pimg" src="${esc(p.photo_path)}" alt="${esc(p.pet_name)}">` : '<span class="ov-avatar lg">🐾</span>'}</div><div class="ov-pet-b"><h3>${esc(p.pet_name)}</h3><p>${esc([p.species,p.breed,p.age].filter(Boolean).join(' · '))}</p><p>${esc(p.reason || 'Ready for a loving home')}</p><small>Health: ${esc(p.health_status || 'Unknown')}</small>${p.status === 'Returned' ? '<small class="ov-hint">Returned to clinic</small>' : ''}</div><div class="ov-pet-a"><button class="ov-btn" data-oact="adoption-apply" data-v="${p.id}">Apply to adopt</button></div></article>`).join('');
   return `<div class="ov-intro"><div><span class="ov-eyebrow">FIND A COMPANION</span><h2>Pet Adoption</h2><p>Browse pets listed by the clinic and send an adoption application. The clinic will review it and contact you.</p></div></div><section class="ov-card"><h3>Available pets</h3>${ownerData.adoption_error ? `<p class="ov-msg error">${esc(ownerData.adoption_error)} The clinic needs to apply the adoption database migration.</p>` : (available.length ? available : '<div class="ov-empty"><span>🏠</span><b>No pets available right now</b><p>Please check again later.</p></div>')}</section><section class="ov-card" style="margin-top:20px"><h3>My adoption applications</h3>${cards || '<div class="ov-empty"><span>📄</span><b>No applications yet</b><p>Your applications and their review status will appear here.</p></div>'}</section>`;
 }
 function ovAdoptionApplyForm(pet) {
@@ -567,6 +570,8 @@ function ovPageProfile() {
 function ovInitProfile() {
   const form = $('#owner-profile-form'); if (!form) return;
   const photo = $('#owner-profile-photo'), preview = $('#owner-avatar-preview'), remove = $('#owner-profile-remove');
+  let previewObjectUrl = null;
+  const clearPreviewObjectUrl = () => { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } };
   photo.onchange = async () => {
     const file = photo.files?.[0]; if (!file) return;
     const msg = $('#owner-profile-msg');
@@ -581,19 +586,19 @@ function ovInitProfile() {
       if (typeof DataTransfer === 'undefined') throw new Error('Your browser cannot attach the edited picture. Please update your browser.');
       const transfer = new DataTransfer(); transfer.items.add(cropped); photo.files = transfer.files;
       if (!photo.files || !photo.files.length) throw new Error('The edited picture could not be attached. Please choose it again.');
-      preview.innerHTML = `<img class="ov-pimg xl" alt="Profile picture preview" src="${URL.createObjectURL(cropped)}">`;
+      clearPreviewObjectUrl(); previewObjectUrl = URL.createObjectURL(cropped); preview.innerHTML = `<img class="ov-pimg xl" alt="Profile picture preview" src="${previewObjectUrl}">`;
       form.elements.remove_photo.value = '0'; msg.textContent = '';
     } catch (error) {
       photo.value = ''; msg.textContent = error.message || 'Could not open the picture editor.'; msg.className = 'ov-msg error';
     }
   };
-  remove.onclick=()=>{photo.value='';form.elements.remove_photo.value='1';preview.innerHTML=`<div class="ov-avatar lg">${esc(ovInitials(form.elements.name.value))}</div>`;};
+  remove.onclick=()=>{clearPreviewObjectUrl();photo.value='';form.elements.remove_photo.value='1';preview.innerHTML=`<div class="ov-avatar lg">${esc(ovInitials(form.elements.name.value))}</div>`;};
   form.onsubmit = async e => {
     e.preventDefault(); const msg = $('#owner-profile-msg'); msg.textContent = 'Saving…'; msg.className = 'ov-msg';
     if (typeof window.showAppLoading === 'function') window.showAppLoading('Saving your profile…');
     try {
       const r = await ownerRequest('profile', new FormData(form));
-      state.account = { ...state.account, name: r.user.name, full_name: r.user.name, email: r.user.email, avatar_path: r.user.avatar_path || null };
+      clearPreviewObjectUrl(); state.account = { ...state.account, name: r.user.name, full_name: r.user.name, email: r.user.email, avatar_path: r.user.avatar_path || null };
       await loadOwnerData(); showSaveSuccess('Personal information saved.'); renderOwnerDashboard();
     } catch (err) { msg.textContent = err.message; msg.className = 'ov-msg error'; }
     finally { if (typeof window.finishAppLoading === 'function') window.finishAppLoading(); }
@@ -616,7 +621,7 @@ function ovPageSettings() {
       <div class="ov-settings-section"><span class="ov-eyebrow">APPEARANCE</span><h3>Display preferences</h3>
         <div class="ov-settings-row ov-settings-mode"><span class="ov-settings-icon">🎨</span><span class="ov-settings-copy"><b>Color mode</b><small>Choose light or dark appearance for this device</small></span><button class="ov-theme-toggle" type="button" data-theme-toggle="1">☾ Dark mode</button></div>
       </div>
-      <div class="ov-settings-section"><span class="ov-eyebrow">ACCOUNT PREFERENCES</span><h3>Account and security</h3>
+      <div class="ov-settings-section"><span class="ov-eyebrow">ACCOUNT</span><h3>Account and security</h3>
         <button class="ov-settings-row" data-go="owner-profile"><span class="ov-settings-icon">👤</span><span class="ov-settings-copy"><b>Personal information</b><small>Update your name, email, phone number and address</small></span><span class="ov-settings-arrow">›</span></button>
         <button class="ov-settings-row" data-oact="password"><span class="ov-settings-icon">🔐</span><span class="ov-settings-copy"><b>Change password</b><small>Update the password you use to sign in</small></span><span class="ov-settings-arrow">›</span></button>
       </div>

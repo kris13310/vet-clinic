@@ -291,3 +291,35 @@ body, .app, .app .mn, .app .ct,
     max-width: 32em;
   }
 }
+
+
+/* Final dark-mode surfaces for body-mounted staff dialogs and dashboard widgets. */
+html.theme-dark .modal,
+html.theme-dark .modal .mbox,
+html.theme-dark .dialog,
+html.theme-dark .dialog .mbox,
+html.theme-dark .photo-cropper {
+  background: #29342e;
+  color: #e4ebe6;
+  border-color: #46574c;
+}
+html.theme-dark .modal :is(h1,h2,h3,h4,b,strong,label),
+html.theme-dark .dialog :is(h1,h2,h3,h4,b,strong,label) { color: #e8eee9; }
+html.theme-dark .modal :is(p,small,.mu),
+html.theme-dark .dialog :is(p,small,.mu) { color: #b7c5bc; }
+html.theme-dark .modal :is(input,select,textarea),
+html.theme-dark .dialog :is(input,select,textarea) {
+  background: #202c25;
+  color: #e4ebe6;
+  border-color: #4a5a50;
+  color-scheme: dark;
+}
+html.theme-dark .settings-layout .settings-display,
+html.theme-dark .settings-layout .settings-logout-card {
+  background: #29342e;
+  color: #e4ebe6;
+  border-color: #405448;
+}
+html.theme-dark .settings-layout .settings-display :is(h3,b,strong),
+html.theme-dark .settings-layout .settings-display p { color: #e0e9e2; }
+html.theme-dark .app-loading { background: rgba(32,41,35,.98); }

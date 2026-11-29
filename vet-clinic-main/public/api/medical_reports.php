@@ -30,6 +30,24 @@ try {
         }
         report_reply(200, ['success'=>true,'reports'=>$q->fetchAll()]);
     }
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'history') {
+        if (!in_array($role, ['Administrator','Veterinarian','Veterinary Staff'], true)) report_reply(403, ['success'=>false,'message'=>'Clinic staff access only.']);
+        $reportId = (int)($_GET['id'] ?? 0);
+        if ($reportId < 1) report_reply(422, ['success'=>false,'message'=>'Choose a valid medical report.']);
+        $check = $pdo->prepare('SELECT id,veterinarian_id FROM medical_reports WHERE id=?');
+        $check->execute([$reportId]); $current = $check->fetch();
+        if (!$current) report_reply(404, ['success'=>false,'message'=>'Medical report not found.']);
+        if ($role === 'Veterinarian' && (int)$current['veterinarian_id'] !== $uid) report_reply(403, ['success'=>false,'message'=>'You can only view history for your assigned reports.']);
+        $q = $pdo->prepare('SELECT id,report_snapshot,revision_at FROM medical_report_history WHERE report_id=? ORDER BY revision_at DESC,id DESC');
+        $q->execute([$reportId]);
+        $history = array_map(static function($row) {
+            $snapshot = $row['report_snapshot'];
+            if (is_string($snapshot)) { $decoded = json_decode($snapshot, true); $snapshot = is_array($decoded) ? $decoded : []; }
+            $row['report_snapshot'] = is_array($snapshot) ? $snapshot : [];
+            return $row;
+        }, $q->fetchAll());
+        report_reply(200, ['success'=>true,'history'=>$history]);
+    }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $action !== 'save') report_reply(405, ['success'=>false,'message'=>'Unsupported report action.']);
     if ($role !== 'Veterinarian') report_reply(403, ['success'=>false,'message'=>'Only the assigned veterinarian can submit medical reports.']);
     $input = json_decode(file_get_contents('php://input') ?: '{}', true); if (!is_array($input)) $input = [];
@@ -53,16 +71,29 @@ try {
             $pdo->rollBack();
             report_reply(403,['success'=>false,'message'=>'This appointment is not assigned to your veterinarian account.']);
         }
-        if ($a['status']!=='In Progress') {
+        $existing = $pdo->prepare('SELECT id,veterinarian_id FROM medical_reports WHERE appointment_id=? FOR UPDATE');
+        $existing->execute([$appointmentId]); $existingReport = $existing->fetch();
+        $isRevision = (bool)$existingReport;
+        if ($isRevision && (int)$existingReport['veterinarian_id'] !== $uid) {
+            $pdo->rollBack();
+            report_reply(403,['success'=>false,'message'=>'Only the veterinarian who authored this report can revise it.']);
+        }
+        if ($a['status'] === 'Completed' && !$isRevision) {
+            $pdo->rollBack();
+            report_reply(409,['success'=>false,'message'=>'This completed appointment has no existing report to revise.']);
+        }
+        if (!in_array($a['status'], ['In Progress','Completed'], true)) {
             $pdo->rollBack();
             report_reply(409,['success'=>false,'message'=>'Start the appointment before submitting its medical report.']);
         }
         $pdo->prepare("INSERT INTO medical_reports (appointment_id,pet_id,veterinarian_id,diagnosis,symptoms,observations,treatment,medication,recommendations,follow_up_date) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT (appointment_id) DO UPDATE SET pet_id=EXCLUDED.pet_id,veterinarian_id=EXCLUDED.veterinarian_id,diagnosis=EXCLUDED.diagnosis,symptoms=EXCLUDED.symptoms,observations=EXCLUDED.observations,treatment=EXCLUDED.treatment,medication=EXCLUDED.medication,recommendations=EXCLUDED.recommendations,follow_up_date=EXCLUDED.follow_up_date,updated_at=now()")
             ->execute([$appointmentId,(int)$a['pet_id'],$uid,$diagnosis,$symptoms,$observations,$treatment,$medication,$recommendations,$followUp!==''?$followUp:null]);
-        $pdo->prepare("UPDATE appointments SET status='Completed' WHERE id=?")->execute([$appointmentId]);
-        // Keep the report, appointment completion, and owner notification atomic.
-        notify_appointment_owner($pdo,$appointmentId,'medical_report','Medical report available','The veterinarian has added a medical report for {pet}. You can view it in Medical Records.');
+        if ($a['status'] === 'In Progress') {
+            $pdo->prepare("UPDATE appointments SET status='Completed' WHERE id=?")->execute([$appointmentId]);
+        }
+        // Notify the owner only when the report is first submitted, not on every revision.
+        if (!$isRevision) notify_appointment_owner($pdo,$appointmentId,'medical_report','Medical report available','The veterinarian has added a medical report for {pet}. You can view it in Medical Records.');
         $pdo->commit();
     } catch(Throwable $e) { if($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-    report_reply(200,['success'=>true,'message'=>'Medical report saved. The appointment is now completed.']);
+    report_reply(200,['success'=>true,'message'=>$isRevision ? 'Medical report revision saved and the previous version archived.' : 'Medical report saved. The appointment is now completed.']);
 } catch(Throwable $e) { error_log('Medical report API error: '.$e->getMessage()); report_reply(500,['success'=>false,'message'=>'Unable to save the medical report. Check that the medical_reports table exists.']); }
