@@ -24,8 +24,10 @@ Create a new repository and upload this whole folder (keep `Dockerfile` and `Cad
 Do not commit a real `.env` file (`.gitignore` already blocks it).
 
 ## 3. Vercel
-1. vercel.com > **Add New > Project** > import the repository. Vercel detects the `Dockerfile` and uses the **Container** preset.
-2. Add these **Environment Variables** (see `.env.example`), then **Deploy**:
+1. vercel.com > **Add New > Project** > import the repository.
+2. In the project setup, set **Root Directory** to `vet-clinic-main` (the `Dockerfile`, `Caddyfile`, `public/`, and `supabase/` folder are inside it). Do not leave the Root Directory at the repository root.
+3. Vercel detects the `Dockerfile` in that root directory and uses the **Container** preset.
+4. Add these **Environment Variables** (see `.env.example`), then **Deploy**:
 
 | Name | Value |
 |---|---|
