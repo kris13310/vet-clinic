@@ -86,6 +86,12 @@ try {
             if (!$row) return [404, 'Appointment not found.'];
             if ($role === 'Veterinarian' && (int)$row['veterinarian_id'] !== $uid) return [403, 'This appointment is not assigned to your veterinarian account.'];
             if ($row['status'] === $status) return [200, 'Appointment status is already up to date.'];
+            if ($role === 'Veterinarian' && $status !== 'In Progress') {
+                return [403, 'Veterinarians can start only their assigned confirmed appointments. Medical reports complete visits.'];
+            }
+            if ($role !== 'Veterinarian' && in_array($status, ['In Progress', 'Completed'], true)) {
+                return [403, 'Only the assigned veterinarian can start or complete a visit.'];
+            }
             $allowedTransitions = [
                 'Pending' => ['Confirmed', 'Cancelled'],
                 'Confirmed' => ['In Progress', 'Cancelled'],
@@ -124,6 +130,7 @@ try {
 
     /* ---------- Reschedule to a new date/time (owner is notified) ---------- */
     if ($action === 'reschedule') {
+        if ($role === 'Veterinarian') appt_reply(403, ['success'=>false,'message'=>'Only the clinic administrator or veterinary staff can reschedule appointments.']);
         $date = trim((string)($input['date'] ?? '')); $time = substr(trim((string)($input['time'] ?? '')), 0, 5);
         if (!$id) appt_reply(422, ['success'=>false,'message'=>'Invalid appointment.']);
         $err = validate_slot($pdo, $date, $time);
