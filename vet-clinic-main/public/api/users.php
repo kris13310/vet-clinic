@@ -49,8 +49,26 @@ try {
         if ($id === 0) {                                                   // create: only clinic staff roles, never Administrator
             if (!in_array($newRole, STAFF_ROLES, true)) respond(422, ['success'=>false, 'message'=>'Choose Veterinarian or Veterinary Staff.']);
             if ($password === '') respond(422, ['success'=>false, 'message'=>'Enter a password of at least 8 characters.']);
-            $newId = db_insert($pdo, 'INSERT INTO users (full_name, username, email, password_hash, role, status) VALUES (?,?,?,?,?,?)', [$name, $username, $email, password_hash($password, PASSWORD_DEFAULT), $newRole, $status]);
-            respond(201, ['success'=>true, 'message'=>'User added.', 'id'=>$newId]);
+            $pdo->beginTransaction();
+            try {
+                $newId = db_insert($pdo, 'INSERT INTO users (full_name, username, email, password_hash, role, status) VALUES (?,?,?,?,?,?)', [$name, $username, $email, password_hash($password, PASSWORD_DEFAULT), $newRole, $status]);
+                // Existing appointments may have been created while no veterinarian account
+                // was active. Assign those orphaned visits when the first active veterinarian
+                // is added, so they can be started and completed by the responsible clinician.
+                $assignedCount = 0;
+                if ($newRole === 'Veterinarian' && $status === 'Active') {
+                    $assign = $pdo->prepare("UPDATE appointments SET veterinarian_id=? WHERE veterinarian_id IS NULL AND status IN ('Pending','Confirmed','In Progress')");
+                    $assign->execute([$newId]);
+                    $assignedCount = $assign->rowCount();
+                }
+                $pdo->commit();
+                $message = 'User added.';
+                if ($assignedCount > 0) $message .= ' Assigned ' . $assignedCount . ' previously unassigned appointment(s) to this veterinarian.';
+                respond(201, ['success'=>true, 'message'=>$message, 'id'=>$newId, 'assigned_appointments'=>$assignedCount]);
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $e;
+            }
         }
 
         $cur = $pdo->prepare('SELECT id, role, email FROM users WHERE id = ?'); $cur->execute([$id]); $row = $cur->fetch();
