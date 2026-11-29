@@ -431,7 +431,7 @@ function ovPagePets() {
         ${p.notes ? `<p class="ov-pet-notes">${esc(p.notes)}</p>` : ''}</div>
       <div class="ov-pet-a ov-pet-redesign-actions"><span>Manage this pet</span><details class="ov-pet-menu"><summary aria-label="More pet actions" title="More actions">⋮</summary><div class="ov-pet-menu-list"><button data-oact="pet-view" data-v="${p.id}">View profile</button><button data-oact="pet-edit" data-v="${p.id}">Edit details</button><button class="danger" data-oact="pet-del" data-v="${p.id}">Delete pet</button></div></details></div></article>`;
   }).join('');
-  return `<div class="ov-intro ov-pets-intro"><div><span class="ov-eyebrow">YOUR COMPANIONS</span><h2>Pet Profiles</h2><p>Add, update and manage the pets connected to your account.</p><span class="ov-pets-count">${esc(plural(pets.length, 'pet'))} registered</span></div><button class="ov-btn ov-pets-add" data-oact="pet-add">＋ Add pet</button></div>`
+  return `<div class="ov-intro ov-pets-intro"><div><span class="ov-eyebrow">YOUR COMPANIONS</span><h2>Pet Profiles</h2><p>Add, update and manage the pets connected to your account.</p><span class="ov-pets-count">${esc(plural(pets.length, 'pet'))} registered</span></div><button class="ov-btn ov-pets-add" data-oact="pet-add">＋ Add pet</button></div>
     ${pets.length ? `<div class="ov-petgrid">${cards}</div>` : `<section class="ov-card"><div class="ov-empty"><span>🐾</span><b>No pets yet</b><p>Add your first pet to start booking appointments and keeping their records in one place.</p><button class="ov-btn" data-oact="pet-add">＋ Add your first pet</button></div></section>`}`;
 }
 

@@ -711,7 +711,7 @@ function openReschedule(dbId) {
 function render() {
   if (!state.user) return login();
   if (state.account?.role === "Pet Owner") {
-    if (!ownerPageNames[state.page]) state.page = 'owner-home';
+    if (typeof ownerPageNames === 'undefined' || !ownerPageNames[state.page]) state.page = 'owner-home';
     renderOwnerDashboard();
     if (typeof window.finishAppLoading === 'function') window.finishAppLoading();
     return;
@@ -779,7 +779,8 @@ function render() {
 function go(p, q = "") {
   if (p !== state.page && typeof window.showAppLoading === 'function') {
     const role = state.account?.role === 'Pet Owner' ? 'pet owner' : state.account?.role === 'Administrator' ? 'administrator' : 'clinic';
-    window.showAppLoading(`Opening ${ownerPageNames[p] || NAV_LABEL[p] || 'page'} for your ${role} workspace`);
+    const pageTitle = (typeof ownerPageNames !== 'undefined' && ownerPageNames[p]) || NAV_LABEL[p] || 'page';
+     window.showAppLoading(`Opening ${pageTitle} for your ${role} workspace`);
   }
   if (p === "appointments") state.apptDbLoaded = false;
   if (RECORD_PAGES.includes(p)) state.recordsStale = true;
