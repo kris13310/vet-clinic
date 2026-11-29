@@ -1,0 +1,41 @@
+name: Quality checks
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: PHP and JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Lint all PHP files
+        shell: bash
+        run: |
+          find vet-clinic-main -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check vet-clinic-main/public/app.js
+          node --check vet-clinic-main/public/owner.js
