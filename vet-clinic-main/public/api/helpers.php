@@ -334,7 +334,7 @@ function delete_pet_photo(?string $path, ?PDO $pdo = null): bool {
 /** Retry a bounded number of previously failed picture deletions. */
 function retry_photo_cleanup(PDO $pdo, int $limit = 10): void {
     try {
-        $s = $pdo->prepare('SELECT id, object_path FROM photo_cleanup_queue WHERE updated_at <= now() - interval '5 minutes' ORDER BY created_at ASC LIMIT ?');
+        $s = $pdo->prepare("SELECT id, object_path FROM photo_cleanup_queue WHERE updated_at <= now() - interval '5 minutes' ORDER BY created_at ASC LIMIT ?");
         $s->bindValue(1, max(1, min(50, $limit)), PDO::PARAM_INT);
         $s->execute();
         foreach ($s->fetchAll() as $item) {
