@@ -51,8 +51,12 @@ function auth_client_ip(): string {
 function auth_send_reset_email(string $to, string $token): bool {
     $apiKey = trim((string)getenv('RESEND_API_KEY'));
     $from = trim((string)getenv('MAIL_FROM'));
-    $appUrl = rtrim(trim((string)(getenv('APP_URL') ?: 'https://vet-clinic-one-pied.vercel.app')), '/');
-    if ($apiKey === '' || $from === '') return false;
+    $appUrl = rtrim(trim((string)getenv('APP_URL')), '/');
+    $parsedAppUrl = $appUrl !== '' ? parse_url($appUrl) : false;
+    if ($apiKey === '' || $from === '' || !filter_var($appUrl, FILTER_VALIDATE_URL)
+        || !is_array($parsedAppUrl) || strtolower((string)($parsedAppUrl['scheme'] ?? '')) !== 'https'
+        || empty($parsedAppUrl['host']) || isset($parsedAppUrl['user']) || isset($parsedAppUrl['pass'])
+        || isset($parsedAppUrl['query']) || isset($parsedAppUrl['fragment'])) return false;
     $link = $appUrl . '/#reset-token=' . rawurlencode($token);
     $payload = json_encode([
         'from' => $from, 'to' => [$to], 'subject' => 'Reset your VETCARE password',
@@ -103,7 +107,7 @@ try {
     if ($action === 'forgot') {
         $email = trim((string)($data['email'] ?? ''));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) auth_reply(422, ['success'=>false, 'message'=>'Enter a valid email address.']);
-        if (trim((string)getenv('RESEND_API_KEY')) === '' || trim((string)getenv('MAIL_FROM')) === '') auth_reply(503, ['success'=>false, 'message'=>'Password recovery email is not configured yet. Please contact the clinic administrator.']);
+        if (trim((string)getenv('RESEND_API_KEY')) === '' || trim((string)getenv('MAIL_FROM')) === '' || trim((string)getenv('APP_URL')) === '') auth_reply(503, ['success'=>false, 'message'=>'Password recovery email is not configured yet. The clinic administrator must configure RESEND_API_KEY, MAIL_FROM and APP_URL.']);
         $emailKey = hash('sha256', strtolower($email));
         if (!auth_rate_limit($pdo, 'forgot-ip:' . $ipKey, 10, 3600) || !auth_rate_limit($pdo, 'forgot-email:' . $emailKey, 3, 3600)) {
             auth_reply(429, ['success'=>false, 'message'=>'Too many password reset requests. Please try again later.']);
