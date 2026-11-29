@@ -20,7 +20,7 @@ supabase/schema.sql          run this once in Supabase
    This key is a master secret: only paste it into Vercel, never into code, GitHub or the browser.
 
 ## 2. GitHub
-Create a new repository and upload this whole folder (keep `Dockerfile` and `Caddyfile` at the top level).
+Create or use the GitHub repository and keep the `vet-clinic-main/` folder intact. Its `Dockerfile` and `Caddyfile` are at the top level of that folder; Vercel must use that folder as its Root Directory.
 Do not commit a real `.env` file (`.gitignore` already blocks it).
 
 ## 3. Vercel
