@@ -2,16 +2,25 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $("#app");
-const CLINIC_THEME_KEY = "vetClinicTheme";
-function clinicThemeMode() {
-  try { return localStorage.getItem(CLINIC_THEME_KEY) === "dark" ? "dark" : "light"; }
-  catch (e) { return "light"; }
+const CLINIC_THEME_KEYS = { staff: "vetClinicTheme:staff", owner: "vetClinicTheme:owner" };
+function clinicThemePortal() {
+  return document.querySelector(".ov-app") ? "owner" : "staff";
+}
+function clinicThemeMode(portal = clinicThemePortal()) {
+  try {
+    const saved = localStorage.getItem(CLINIC_THEME_KEYS[portal]);
+    if (saved === "dark" || saved === "light") return saved;
+    // Preserve the existing staff/admin preference during the key migration.
+    if (portal === "staff") return localStorage.getItem("vetClinicTheme") === "dark" ? "dark" : "light";
+    return "light";
+  } catch (e) { return "light"; }
 }
 function applyClinicTheme() {
-  const dark = clinicThemeMode() === "dark";
+  const portal = clinicThemePortal();
+  const dark = clinicThemeMode(portal) === "dark";
   document.documentElement.classList.toggle("theme-dark", dark);
-  $(".app")?.classList.toggle("theme-dark", dark);
-  $(".ov-app")?.classList.toggle("theme-dark", dark);
+  $(".app")?.classList.toggle("theme-dark", portal === "staff" && dark);
+  $(".ov-app")?.classList.toggle("theme-dark", portal === "owner" && dark);
   document.querySelectorAll("[data-theme-toggle]").forEach(button => {
     button.textContent = dark ? "☀ Light mode" : "☾ Dark mode";
     button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
@@ -19,7 +28,8 @@ function applyClinicTheme() {
   });
 }
 function toggleClinicTheme() {
-  try { localStorage.setItem(CLINIC_THEME_KEY, clinicThemeMode() === "dark" ? "light" : "dark"); } catch (e) {}
+  const portal = clinicThemePortal();
+  try { localStorage.setItem(CLINIC_THEME_KEYS[portal], clinicThemeMode(portal) === "dark" ? "light" : "dark"); } catch (e) {}
   applyClinicTheme();
 }
 const esc = (s) =>
