@@ -17,7 +17,7 @@ supabase/schema.sql          run this once in Supabase
 3. If you are upgrading an existing database rather than creating a fresh one, apply the SQL files in `supabase/migrations/` in filename order. The current workflow migrations cover photo cleanup retries, medical report revision history, Returned adoption status, medical-report pet deletion protection, and workflow query indexes. The default-privileges migration is also included for existing projects.
 4. Click **Connect** (top bar) and copy the **Transaction pooler** details:
    host, port (6543), database (`postgres`), user (`postgres.<project-ref>`).
-4. **Project Settings > API Keys**: copy the **Project URL** and the **secret key** (the `service_role` key on the "Legacy" tab also works; either is fine).
+5. Open **Project Settings > API Keys** and copy the **Project URL** and the **secret key** (the `service_role` key on the "Legacy" tab also works; either is fine).
    This key is a master secret: only paste it into Vercel, never into code, GitHub or the browser.
 
 ## 2. GitHub
@@ -32,9 +32,9 @@ Do not commit a real `.env` file (`.gitignore` already blocks it).
 
 | Name | Value |
 |---|---|
-| `DB_HOST` | pooler host from step 1.3 |
+| `DB_HOST` | pooler host from step 1.4 |
 | `DB_PORT` | `6543` |
-| `DB_NAME` | `postgres` |
+| `DB_NAME` | `postgres` (Supabase database name) |
 | `DB_USER` | `postgres.<project-ref>` |
 | `DB_PASSWORD` | your database password |
 | `SUPABASE_URL` | Project URL (`https://<ref>.supabase.co`) |
@@ -44,7 +44,7 @@ Do not commit a real `.env` file (`.gitignore` already blocks it).
 | `RESEND_API_KEY` | Resend API key (required for password recovery emails) |
 | `MAIL_FROM` | Sender address verified in Resend, e.g. `VETCARE <no-reply@your-domain.com>` |
 
-Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. The current testing project uses the same `veterinary_clinic` database for both unless you deliberately configure a separate preview database. Add the email variables to both Preview and Production if you want password recovery in both environments. Never expose these values in frontend code or commit them to Git.
+Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. This testing project currently uses the same Supabase project and its `postgres` database for both environments. The Vercel environment-variable audit confirmed that `DB_NAME=postgres` is configured for Preview and Production. If Preview must be isolated, create a separate Supabase project and set Preview-specific `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SUPABASE_URL`, and `SUPABASE_SERVICE_KEY` values. Do not point Preview at a database containing production records when running destructive tests. Add the email variables to both Preview and Production if you want password recovery in both environments. Never expose these values in frontend code or commit them to Git.
 
 ## 4. Check it works
 Open `https://YOUR-SITE.vercel.app/api/health.php`. You should see `"ok":true` with every item `true`.
