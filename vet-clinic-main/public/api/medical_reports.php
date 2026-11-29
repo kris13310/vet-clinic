@@ -30,6 +30,24 @@ try {
         }
         report_reply(200, ['success'=>true,'reports'=>$q->fetchAll()]);
     }
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'history') {
+        if (!in_array($role, ['Administrator','Veterinarian','Veterinary Staff'], true)) report_reply(403, ['success'=>false,'message'=>'Clinic staff access only.']);
+        $reportId = (int)($_GET['id'] ?? 0);
+        if ($reportId < 1) report_reply(422, ['success'=>false,'message'=>'Choose a valid medical report.']);
+        $check = $pdo->prepare('SELECT id,veterinarian_id FROM medical_reports WHERE id=?');
+        $check->execute([$reportId]); $current = $check->fetch();
+        if (!$current) report_reply(404, ['success'=>false,'message'=>'Medical report not found.']);
+        if ($role === 'Veterinarian' && (int)$current['veterinarian_id'] !== $uid) report_reply(403, ['success'=>false,'message'=>'You can only view history for your assigned reports.']);
+        $q = $pdo->prepare('SELECT id,report_snapshot,revision_at FROM medical_report_history WHERE report_id=? ORDER BY revision_at DESC,id DESC');
+        $q->execute([$reportId]);
+        $history = array_map(static function($row) {
+            $snapshot = $row['report_snapshot'];
+            if (is_string($snapshot)) { $decoded = json_decode($snapshot, true); $snapshot = is_array($decoded) ? $decoded : []; }
+            $row['report_snapshot'] = is_array($snapshot) ? $snapshot : [];
+            return $row;
+        }, $q->fetchAll());
+        report_reply(200, ['success'=>true,'history'=>$history]);
+    }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $action !== 'save') report_reply(405, ['success'=>false,'message'=>'Unsupported report action.']);
     if ($role !== 'Veterinarian') report_reply(403, ['success'=>false,'message'=>'Only the assigned veterinarian can submit medical reports.']);
     $input = json_decode(file_get_contents('php://input') ?: '{}', true); if (!is_array($input)) $input = [];
