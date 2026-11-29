@@ -621,7 +621,7 @@ function ovPageSettings() {
       <div class="ov-settings-section"><span class="ov-eyebrow">APPEARANCE</span><h3>Display preferences</h3>
         <div class="ov-settings-row ov-settings-mode"><span class="ov-settings-icon">🎨</span><span class="ov-settings-copy"><b>Color mode</b><small>Choose light or dark appearance for this device</small></span><button class="ov-theme-toggle" type="button" data-theme-toggle="1">☾ Dark mode</button></div>
       </div>
-      <div class="ov-settings-section"><span class="ov-eyebrow">ACCOUNT PREFERENCES</span><h3>Account and security</h3>
+      <div class="ov-settings-section"><span class="ov-eyebrow">ACCOUNT</span><h3>Account and security</h3>
         <button class="ov-settings-row" data-go="owner-profile"><span class="ov-settings-icon">👤</span><span class="ov-settings-copy"><b>Personal information</b><small>Update your name, email, phone number and address</small></span><span class="ov-settings-arrow">›</span></button>
         <button class="ov-settings-row" data-oact="password"><span class="ov-settings-icon">🔐</span><span class="ov-settings-copy"><b>Change password</b><small>Update the password you use to sign in</small></span><span class="ov-settings-arrow">›</span></button>
       </div>
