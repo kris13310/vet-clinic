@@ -1096,7 +1096,7 @@ function pAdopt() {
             .toLowerCase()
             .includes(q)),
     );
-  const appRole = (window.currentUser && window.currentUser.role) || (state.user && state.user.role) || "";
+  const appRole = (state.account && state.account.role) || "";
   const primary = (a) =>
     a.status === "Available"
       ? '<span class="mu">Open for owner applications</span>'
