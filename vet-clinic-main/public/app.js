@@ -1168,8 +1168,17 @@ async function pProfile() {
     const u = r.user;
     $("#content").innerHTML = `<form class="card sform" id="staff-profile-form" enctype="multipart/form-data">
       <h3>My Profile</h3><p class="mu">Update your own account details and profile picture.</p>
-      <div class="profile-photo-row"><div id="staff-profile-preview">${u.avatar_path ? `<img class="av lg" style="object-fit:cover" src="${esc(u.avatar_path)}" alt="Profile picture">` : `<span class="av lg">${esc((u.full_name||'U').split(/\\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase())}</span>`}</div>
-      <div><label class="btn ghost">Change picture<input type="file" name="photo" id="staff-profile-photo" accept="image/jpeg,image/png,image/webp" hidden></label><button class="btn ghost" type="button" id="staff-profile-remove">Remove picture</button><small>JPG, PNG or WebP. Maximum 2 MB.</small></div></div>
+      <section class="staff-profile-photo-panel" aria-label="Profile picture">
+        <div class="staff-profile-photo-visual">
+          <div id="staff-profile-preview" class="staff-profile-avatar">${u.avatar_path ? `<img class="staff-profile-avatar-img" src="${esc(u.avatar_path)}" alt="Profile picture">` : `<span class="staff-profile-avatar-initials">${esc((u.full_name||'U').split(/\\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase())}</span>`}</div>
+          <div class="staff-profile-photo-copy"><strong>Profile photo</strong><span>Choose a clear photo so your team can recognize you.</span></div>
+        </div>
+        <div class="staff-profile-photo-actions">
+          <label class="btn staff-profile-upload">↑&nbsp; Change picture<input type="file" name="photo" id="staff-profile-photo" accept="image/jpeg,image/png,image/webp" hidden></label>
+          <button class="btn ghost staff-profile-remove" type="button" id="staff-profile-remove">Remove picture</button>
+          <small>JPG, PNG or WebP · Maximum 2 MB</small>
+        </div>
+      </section>
       <label>Full Name<input name="full_name" required maxlength="120" value="${esc(u.full_name)}"></label>
       <label>Email<input name="email" type="email" required maxlength="190" value="${esc(u.email)}"></label>
       <label>Phone<input name="phone" maxlength="40" value="${esc(u.phone||'')}"></label>
@@ -1180,7 +1189,7 @@ async function pProfile() {
       const file=photo.files?.[0];if(!file)return;const msg=$("#staff-profile-msg");
       if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){photo.value="";msg.textContent="Choose a JPG, PNG or WebP image up to 2 MB.";return;}
       msg.textContent="Opening picture editor…";
-      try{const cropped=await cropPetImage(file);if(!cropped){photo.value="";msg.textContent="Picture editing cancelled.";return;}if(typeof DataTransfer==="undefined")throw new Error("Please update your browser to use the picture editor.");const dt=new DataTransfer();dt.items.add(cropped);photo.files=dt.files;if(!photo.files.length)throw new Error("The edited picture could not be attached.");preview.innerHTML=`<img class="av lg" style="object-fit:cover" src="${URL.createObjectURL(cropped)}" alt="Profile preview">`;f.elements.remove_photo.value="0";msg.textContent="";}
+      try{const cropped=await cropPetImage(file);if(!cropped){photo.value="";msg.textContent="Picture editing cancelled.";return;}if(typeof DataTransfer==="undefined")throw new Error("Please update your browser to use the picture editor.");const dt=new DataTransfer();dt.items.add(cropped);photo.files=dt.files;if(!photo.files.length)throw new Error("The edited picture could not be attached.");preview.innerHTML=`<img class="staff-profile-avatar-img" src="${URL.createObjectURL(cropped)}" alt="Profile preview">`;f.elements.remove_photo.value="0";msg.textContent="";}
       catch(error){photo.value="";msg.textContent=error.message||"Could not edit this picture."; }
     };
     $("#staff-profile-remove").onclick=()=>{photo.value="";f.elements.remove_photo.value="1";preview.textContent=(f.elements.full_name.value||"U").split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();};

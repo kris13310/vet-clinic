@@ -421,16 +421,17 @@ function ovPagePets() {
   const pets = ownerData.pets;
   const cards = pets.map(p => {
     const next = ownerData.appointments.filter(a => a.pet_id == p.id && ovIsActive(a) && String(a.appointment_date).slice(0, 10) >= ownerToday()).sort((a, b) => (String(a.appointment_date) + a.appointment_time).localeCompare(String(b.appointment_date) + b.appointment_time))[0];
-    return `<article class="ov-pet">
-      <div class="ov-pet-ph">${petImg(p)}<span class="ov-pill">${ownerIcon(p.species)} ${esc(p.species)}</span></div>
-      <div class="ov-pet-b"><h3>${esc(p.name)}</h3><p>${esc(p.breed || 'Breed not set')}</p>
-        <div class="ov-chips"><span>🎂 ${esc(p.age || 'Age not set')}</span><span>${p.gender === 'Male' ? '♂' : p.gender === 'Female' ? '♀' : '⚧'} ${esc(p.gender || 'Unknown')}</span><span class="ov-vchip v-${ovSlug(ovPetVax(p))}">💉 ${esc(ovPetVax(p))}</span></div>
+    return `<article class="ov-pet ov-pet-redesign">
+      <div class="ov-pet-ph ov-pet-cover">${petImg(p)}<span class="ov-pill">${ownerIcon(p.species)} ${esc(p.species)}</span><span class="ov-pet-cover-label">PET PROFILE</span></div>
+      <div class="ov-pet-b ov-pet-redesign-body">
+        <div class="ov-pet-identity"><div><h3>${esc(p.name)}</h3><p>${esc(p.breed || 'Breed not set')}</p></div><span class="ov-pet-vax-state v-${ovSlug(ovPetVax(p))}">${esc(ovPetVax(p))}</span></div>
+        <div class="ov-chips ov-pet-facts"><span><i>🎂</i> ${esc(p.age || 'Age not set')}</span><span><i>${p.gender === 'Male' ? '♂' : p.gender === 'Female' ? '♀' : '⚧'}</i> ${esc(p.gender || 'Unknown')}</span></div>
         ${ownerData.doctor ? `<div class="ov-pet-doc">🩺 Veterinarian in charge: <b>${esc(drName(ownerData.doctor.name))}</b></div>` : ''}
-        <div class="ov-pet-next">${next ? `📅 Next visit: <b>${esc(ownerDate(next.appointment_date))}, ${esc(ownerTime(next.appointment_time))}</b>` : 'No upcoming visit'}</div>
+        <div class="ov-pet-next ov-pet-next-redesign"><span class="ov-pet-next-icon">📅</span><span><small>NEXT VISIT</small>${next ? `<b>${esc(ownerDate(next.appointment_date))} · ${esc(ownerTime(next.appointment_time))}</b>` : '<b>No upcoming visit</b>'}</span></div>
         ${p.notes ? `<p class="ov-pet-notes">${esc(p.notes)}</p>` : ''}</div>
-      <div class="ov-pet-a"><details class="ov-pet-menu"><summary aria-label="More pet actions" title="More actions">⋮</summary><div class="ov-pet-menu-list"><button data-oact="pet-view" data-v="${p.id}">View</button><button data-oact="pet-edit" data-v="${p.id}">Edit</button><button class="danger" data-oact="pet-del" data-v="${p.id}">Delete</button></div></details></div></article>`;
+      <div class="ov-pet-a ov-pet-redesign-actions"><span>Manage this pet</span><details class="ov-pet-menu"><summary aria-label="More pet actions" title="More actions">⋮</summary><div class="ov-pet-menu-list"><button data-oact="pet-view" data-v="${p.id}">View profile</button><button data-oact="pet-edit" data-v="${p.id}">Edit details</button><button class="danger" data-oact="pet-del" data-v="${p.id}">Delete pet</button></div></details></div></article>`;
   }).join('');
-  return `<div class="ov-intro"><div><span class="ov-eyebrow">YOUR COMPANIONS</span><h2>Pet Profiles</h2><p>Add, update and manage the pets connected to your account. ${esc(plural(pets.length, 'pet'))} registered.</p></div><button class="ov-btn" data-oact="pet-add">＋ Add pet</button></div>
+  return `<div class="ov-intro ov-pets-intro"><div><span class="ov-eyebrow">YOUR COMPANIONS</span><h2>Pet Profiles</h2><p>Add, update and manage the pets connected to your account.</p><span class="ov-pets-count">${esc(plural(pets.length, 'pet'))} registered</span></div><button class="ov-btn ov-pets-add" data-oact="pet-add">＋ Add pet</button></div>`
     ${pets.length ? `<div class="ov-petgrid">${cards}</div>` : `<section class="ov-card"><div class="ov-empty"><span>🐾</span><b>No pets yet</b><p>Add your first pet to start booking appointments and keeping their records in one place.</p><button class="ov-btn" data-oact="pet-add">＋ Add your first pet</button></div></section>`}`;
 }
 
