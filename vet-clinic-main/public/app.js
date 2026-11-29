@@ -652,9 +652,9 @@ function apptActions(a) {
   const b = (act, label, cls = "", title = "") => `<button class="btn ${cls}" data-act="${act}" data-i="${a.dbId}" title="${title || label}">${label}</button>`;
   const isVet = state.account?.role === 'Veterinarian' && Number(a.veterinarianId) === Number(state.account.id);
   const report = isVet && a.status === 'In Progress' ? b('medical-report', '🩺 Medical Report', 'ghost') : '';
-  if (a.status === "Pending") return b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost") + report;
-  if (a.status === "Confirmed") return (isVet ? b("start-appointment", "▶ Start", "ghost") : `<small>Awaiting assigned veterinarian</small>`) + report + b("reschedule-appointment", "🔄 Reschedule", "ghost");
-  if (a.status === "In Progress") return report;
+  if (a.status === "Pending") return isVet ? '<small>Awaiting clinic confirmation</small>' : b("approve-appointment", "✓ Approve", "", "Approve appointment") + b("decline-appointment", "Reject", "red", "Reject appointment") + b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "Confirmed") return isVet ? b("start-appointment", "▶ Start", "ghost") : b("reschedule-appointment", "🔄 Reschedule", "ghost");
+  if (a.status === "In Progress") return report || '<small>Visit in progress with assigned veterinarian</small>';
   return report || `<small>Clinic action: ${esc(a.status)}</small>`;
 }
 function openMedicalReport(dbId) {
