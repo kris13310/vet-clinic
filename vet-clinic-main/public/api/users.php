@@ -69,7 +69,7 @@ try {
                 }
                 $pdo->commit();
                 $message = 'User added.';
-                if ($assignedCount > 0) $message .= ' Assigned ' . $assignedCount . ' previously unassigned appointment(s) to this veterinarian.';
+                if ($assignedCount > 0) $message .= ' Assigned ' . $assignedCount . ' previously unassigned appointment(s) to the clinic\'s selected active veterinarian.';
                 respond(201, ['success'=>true, 'message'=>$message, 'id'=>$newId, 'assigned_appointments'=>$assignedCount]);
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
