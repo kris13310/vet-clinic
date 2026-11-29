@@ -182,6 +182,7 @@ const petTile = (p, i = 0) => {
 const byTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
 
 let staffNotifPoll = null;
+let medicalReportCache = [];
 let state = {
   user: null,
   page: "dashboard",
@@ -1169,6 +1170,35 @@ async function showMedicalReportHistory(id) {
   } catch (error) { target.className = 'err'; target.textContent = error.message || 'Could not load revision history.'; }
 }
 
+async function openMedicalReportEdit(reportId) {
+  const report = medicalReportCache.find(r => Number(r.id) === Number(reportId));
+  if (!report) return alert('This report is no longer loaded. Refresh the page and try again.');
+  if (state.account?.role !== 'Veterinarian' || Number(report.veterinarian_id) !== Number(state.account.id)) {
+    return alert('Only the veterinarian who authored this report can revise it.');
+  }
+  const m = modal(`<form><h2>Edit Medical Report</h2><p class="mu"><b>${esc(report.pet_name || 'Pet')}</b> · ${esc(fmtDate(String(report.appointment_date || '').slice(0,10)))}</p>
+    <p class="mu">Saving changes creates a revision so the previous report remains available in history.</p>
+    <div class="fg">
+      <label>Diagnosis<textarea name="diagnosis" required maxlength="5000" rows="3">${esc(report.diagnosis || '')}</textarea></label>
+      <label>Symptoms<textarea name="symptoms" required maxlength="5000" rows="3">${esc(report.symptoms || '')}</textarea></label>
+      <label>Observations<textarea name="observations" maxlength="5000" rows="3">${esc(report.observations || '')}</textarea></label>
+      <label>Treatment<textarea name="treatment" required maxlength="5000" rows="3">${esc(report.treatment || '')}</textarea></label>
+      <label>Medication<textarea name="medication" maxlength="5000" rows="3">${esc(report.medication || '')}</textarea></label>
+      <label>Recommendations<textarea name="recommendations" maxlength="5000" rows="3">${esc(report.recommendations || '')}</textarea></label>
+      <label>Follow-up date<input type="date" name="follow_up_date" min="${TODAY_ISO}" value="${esc(String(report.follow_up_date || '').slice(0,10))}"></label>
+    </div><div class="err" id="report-edit-error"></div><div class="acts"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn" id="report-edit-save">Save Revision</button></div></form>`);
+  const form = $('form', m), error = $('#report-edit-error', m), button = $('#report-edit-save', m);
+  form.onsubmit = async event => {
+    event.preventDefault(); button.disabled = true; error.textContent = 'Saving revision…';
+    try {
+      const response = await fetch('api/medical_reports.php?action=save', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointment_id:Number(report.appointment_id),...Object.fromEntries(new FormData(form))})});
+      const result = await response.json().catch(() => ({success:false,message:'Invalid server response.'}));
+      if (!response.ok || !result.success) throw new Error(result.message || 'Unable to save revision.');
+      m.remove(); await pMedicalReports(); toast(result.message || 'Medical report revision saved.');
+    } catch (err) { error.textContent = err.message; button.disabled = false; }
+  };
+}
+
 async function pMedicalReports() {
   const content = $("#content");
   if (!content) return;
@@ -1177,9 +1207,10 @@ async function pMedicalReports() {
   try {
     const result = await apiJson("api/medical_reports.php?action=list");
     const reports = Array.isArray(result.reports) ? result.reports : [];
+    medicalReportCache = reports;
     const cards = reports.map(r => {
       const fields = [["Diagnosis",r.diagnosis],["Symptoms",r.symptoms],["Observations",r.observations],["Treatment",r.treatment],["Medication",r.medication],["Recommendations",r.recommendations],["Follow-up",r.follow_up_date ? fmtDate(r.follow_up_date) : "Not scheduled"]];
-      return '<article class="card medical-report-card"><div class="medical-report-head"><div><span class="badge g">Report saved</span><h3>' + esc(r.pet_name || "Pet record") + '</h3><p class="mu">' + esc(fmtDate(String(r.appointment_date || "").slice(0,10))) + ' · ' + esc(fmtTime(String(r.appointment_time || "").slice(0,5))) + '</p></div><div class="medical-report-vet"><small>Veterinarian</small><b>' + esc(r.veterinarian_name || "Not recorded") + '</b></div></div><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || "—") + '</p></section>').join("") + '</div><div class="acts"><button type="button" class="btn ghost" data-act="medical-report-history" data-i="' + Number(r.id) + '">View revision history</button></div></article>';
+      return '<article class="card medical-report-card"><div class="medical-report-head"><div><span class="badge g">Report saved</span><h3>' + esc(r.pet_name || "Pet record") + '</h3><p class="mu">' + esc(fmtDate(String(r.appointment_date || "").slice(0,10))) + ' · ' + esc(fmtTime(String(r.appointment_time || "").slice(0,5))) + '</p></div><div class="medical-report-vet"><small>Veterinarian</small><b>' + esc(r.veterinarian_name || "Not recorded") + '</b></div></div><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || "—") + '</p></section>').join("") + '</div><div class="acts"><button type="button" class="btn ghost" data-act="medical-report-history" data-i="' + Number(r.id) + '">View revision history</button>' + (state.account?.role === 'Veterinarian' && Number(r.veterinarian_id) === Number(state.account.id) ? '<button type="button" class="btn" data-act="edit-medical-report" data-i="' + Number(r.id) + '">Edit report</button>' : '') + '</div></article>';
     }).join("");
     content.innerHTML = '<div class="top"><div><p class="mu">' + plural(reports.length, "medical report") + '</p><h2>Medical Reports</h2><p class="mu">Consultation records submitted by veterinarians.</p></div><button class="btn ghost" data-act="reload-medical-reports">↻ Refresh</button></div>' + (cards ? '<div class="medical-report-grid">' + cards + '</div>' : '<div class="card"><div class="empty">🩺<br>No medical reports yet.</div></div>');
   } catch (error) {
@@ -1602,6 +1633,7 @@ function act(a, k, i) {
   if (a === 'reload-appointments') { state.apptDbLoaded = false; state.apptLoadError = ''; render(); }
   else if (a === 'reload-medical-reports') { pMedicalReports(); }
   else if (a === 'medical-report-history') { showMedicalReportHistory(i); }
+  else if (a === 'edit-medical-report') { openMedicalReportEdit(i); }
   else if (a === 'approve-appointment') { updateAppointmentStatus(i, 'Confirmed').catch(e => alert(e.message)); }
   else if (a === 'decline-appointment') { if (confirm('Reject this appointment request? The time slot will become available again.')) updateAppointmentStatus(i, 'Cancelled').catch(e => alert(e.message)); }
   else if (a === 'avail-add') { openClosureForm(); }
