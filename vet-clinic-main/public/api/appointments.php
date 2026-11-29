@@ -89,7 +89,7 @@ try {
             if ($role === 'Veterinarian' && $status !== 'In Progress') {
                 return [403, 'Veterinarians can start only their assigned confirmed appointments. Medical reports complete visits.'];
             }
-            if ($role !== 'Veterinarian' && in_array($status, ['In Progress', 'Completed'], true)) {
+            if ($role !== 'Veterinarian' && $status === 'In Progress') {
                 return [403, 'Only the assigned veterinarian can start or complete a visit.'];
             }
             $allowedTransitions = [
@@ -97,7 +97,6 @@ try {
                 'Confirmed' => ['In Progress', 'Cancelled'],
                 'In Progress' => [],
                 'Cancelled' => [],
-                'Completed' => [],
             ];
             if (!in_array($status, $allowedTransitions[(string)$row['status']] ?? [], true)) {
                 return [409, 'That appointment status change is not allowed. Follow Pending → Confirmed → In Progress → Medical Report → Completed.'];
