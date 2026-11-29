@@ -25,6 +25,7 @@ $account = $_SESSION['account'] ?? null;
 if (!is_array($account) || empty($account['id'])) rec_fail('Please sign in again.', 401);
 if (!in_array(($account['role'] ?? ''), ['Administrator', 'Veterinarian', 'Veterinary Staff'], true)) rec_fail('Clinic staff access only.', 403);
 $uid = (int)$account['id'];
+retry_photo_cleanup($pdo, 10);
 $resource = (string)($_GET['resource'] ?? ''); $action = (string)($_GET['action'] ?? 'list');
 
 try {
@@ -91,13 +92,13 @@ try {
                     if ($newPhoto) $photo = $newPhoto; elseif (!empty($in['remove_photo'])) $photo = null;
                     $pdo->prepare('UPDATE pets SET name=?,species=?,breed=?,owner_name=?,owner_email=?,owner_phone=?,address=?,age=?,gender=?,notes=?,photo_path=? WHERE id=?')
                         ->execute([$name, $species, $breed, $owner, $email, $phone, $address, $age, $gender, $notes, $photo, $id]);
-                    if ($photo !== $existing['photo_path']) delete_pet_photo($existing['photo_path']);
+                    if ($photo !== $existing['photo_path']) delete_pet_photo($existing['photo_path'], $pdo);
                     rec_reply(200, ['success'=>true, 'message'=>'Changes saved.', 'id'=>$id]);
                 }
                 $newId = db_insert($pdo, 'INSERT INTO pets (name,species,breed,owner_name,owner_email,owner_phone,address,age,gender,notes,photo_path,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$name, $species, $breed, $owner, $email, $phone, $address, $age, $gender, $notes, $newPhoto, $uid]);
                 rec_reply(201, ['success'=>true, 'message'=>'Record added.', 'id'=>$newId]);
             } catch (Throwable $ex) {
-                if ($newPhoto) delete_pet_photo($newPhoto);
+                if ($newPhoto) delete_pet_photo($newPhoto, $pdo);
                 throw $ex;
             }
         }
@@ -109,7 +110,7 @@ try {
             $history->execute([$id, $id, $id]);
             if ((int)$history->fetchColumn() > 0) rec_fail('This pet has appointment or clinic medical history, so it cannot be deleted. Keep the record to preserve its history.', 409);
             $pdo->prepare('DELETE FROM pets WHERE id=?')->execute([$id]);
-            delete_pet_photo($pet['photo_path']);
+            delete_pet_photo($pet['photo_path'], $pdo);
             rec_reply(200, ['success'=>true, 'message'=>'Record deleted.']);
         }
     }
@@ -166,25 +167,49 @@ try {
                     // Editing listing details must never overwrite application-review status.
                     $pdo->prepare("UPDATE adoption_records SET pet_name=?,species=?,breed=?,age=?,gender=?,health_status=?,reason=?,photo_path=? WHERE id=?")
                         ->execute([$name, $species, $breed, $age, $gender, $health ?? 'Unknown', $reason, $photo, $id]);
-                    if ($photo !== $existing['photo_path']) delete_pet_photo($existing['photo_path']);
+                    if ($photo !== $existing['photo_path']) delete_pet_photo($existing['photo_path'], $pdo);
                     rec_reply(200, ['success'=>true, 'message'=>'Changes saved.', 'id'=>$id]);
                 }
                 // New listings always begin as Available; only application review can change status.
                 $newId = db_insert($pdo, 'INSERT INTO adoption_records (pet_name,species,breed,age,gender,health_status,status,reason,adopted_at,photo_path) VALUES (?,?,?,?,?,?,?,?,?,?)', [$name, $species, $breed, $age, $gender, $health ?? 'Unknown', 'Available', $reason, null, $newPhoto]);
                 rec_reply(201, ['success'=>true, 'message'=>'Record added.', 'id'=>$newId]);
             } catch (Throwable $ex) {
-                if ($newPhoto) delete_pet_photo($newPhoto);
+                if ($newPhoto) delete_pet_photo($newPhoto, $pdo);
                 throw $ex;
             }
         }
-        // Adoption status is changed only by adoption_applications.php after an application review.
+        if ($action === 'status') {
+            if (($account['role'] ?? '') !== 'Administrator') rec_fail('Only an administrator can change adoption status.', 403);
+            $newStatus = (string)($in['status'] ?? '');
+            if ($newStatus !== 'Returned') rec_fail('Choose a valid adoption status change.', 422);
+            $pdo->beginTransaction();
+            try {
+                $q = $pdo->prepare('SELECT id,pet_name,status FROM adoption_records WHERE id=? FOR UPDATE');
+                $q->execute([$id]); $listing = $q->fetch();
+                if (!$listing) { $pdo->rollBack(); rec_fail('Adoption listing not found.', 404); }
+                if ($listing['status'] !== 'Adopted') { $pdo->rollBack(); rec_fail('Only an adopted pet can be marked as returned.', 409); }
+                $pdo->prepare("UPDATE adoption_records SET status='Returned',adopter_name=NULL,adopted_at=NULL WHERE id=?")->execute([$id]);
+                $approved = $pdo->prepare("SELECT user_id FROM adoption_applications WHERE adoption_id=? AND status='Approved' ORDER BY reviewed_at DESC NULLS LAST LIMIT 1");
+                $approved->execute([$id]); $formerOwner = $approved->fetchColumn();
+                if ($formerOwner) {
+                    $pdo->prepare("INSERT INTO notifications (user_id,appointment_id,type,title,message,is_read,created_at) VALUES (?,NULL,'adoption_returned','Adoption status updated',?,0,?)")
+                        ->execute([(int)$formerOwner, 'The clinic has recorded that '.$listing['pet_name'].' was returned. Please contact the clinic if you need assistance.', date('Y-m-d H:i:s')]);
+                }
+                $pdo->commit();
+                rec_reply(200, ['success'=>true,'message'=>'Pet marked as returned to the clinic. It is available for new adoption applications.']);
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $e;
+            }
+        }
+        // Adoption listings with application history cannot be deleted.
         if ($action === 'delete') {
             $e = $pdo->prepare('SELECT photo_path FROM adoption_records WHERE id=?'); $e->execute([$id]); $listing = $e->fetch();
             if (!$listing) rec_fail('Adoption record not found.', 404);
             $history = $pdo->prepare('SELECT COUNT(*) FROM adoption_applications WHERE adoption_id=?'); $history->execute([$id]);
             if ((int)$history->fetchColumn() > 0) rec_fail('This adoption listing has application history, so it cannot be deleted. Keep the record for clinic reference.', 409);
             $d = $pdo->prepare('DELETE FROM adoption_records WHERE id=?'); $d->execute([$id]);
-            delete_pet_photo($listing['photo_path']);
+            delete_pet_photo($listing['photo_path'], $pdo);
             rec_reply(200, ['success'=>true, 'message'=>'Adoption listing deleted.']);
         }
     }
