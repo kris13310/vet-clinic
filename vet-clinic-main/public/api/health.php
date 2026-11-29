@@ -14,6 +14,7 @@ $requiredTables = [
 $out = [
     'database' => true,
     'tables' => [],
+    'columns' => [],
     'sessions_table' => false,
     'storage_configured' => (bool)(getenv('SUPABASE_URL') && getenv('SUPABASE_SERVICE_KEY')),
     'storage_bucket' => false,
@@ -35,6 +36,34 @@ try {
 } catch (Throwable $e) {
     error_log('Health check failed for php_sessions: ' . $e->getMessage());
 }
+
+// Verify critical columns as well as table existence. This catches incomplete or
+// outdated schema imports before a user encounters a broken feature.
+$requiredColumns = [
+    'users' => ['id','full_name','username','email','password_hash','role','status','auth_version','password_reset_token_hash','password_reset_expires'],
+    'pets' => ['id','name','owner_name','owner_email','photo_path'],
+    'appointments' => ['id','pet_id','veterinarian_id','appointment_date','appointment_time','purpose','status'],
+    'medical_reports' => ['id','appointment_id','pet_id','veterinarian_id','diagnosis','symptoms','treatment','updated_at'],
+    'medical_report_history' => ['id','report_id','report_snapshot','revision_at'],
+    'adoption_records' => ['id','pet_name','status','photo_path'],
+    'adoption_applications' => ['id','adoption_id','user_id','status','reviewed_by'],
+    'notifications' => ['id','user_id','appointment_id','type','title','message','is_read','created_at'],
+    'photo_cleanup_queue' => ['id','object_path','attempts','updated_at'],
+    'auth_rate_limits' => ['bucket_key','window_started_at','attempts'],
+    'php_sessions' => ['id','data','updated_at']
+];
+try {
+    $presentColumns = [];
+    foreach ($pdo->query("SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'")->fetchAll() as $column) {
+        $presentColumns[(string)$column['table_name']][(string)$column['column_name']] = true;
+    }
+    foreach ($requiredColumns as $table => $columns) {
+        $out['columns'][$table] = !array_diff($columns, array_keys($presentColumns[$table] ?? []));
+    }
+} catch (Throwable $e) {
+    error_log('Health check failed for schema columns: ' . $e->getMessage());
+    foreach ($requiredColumns as $table => $_) $out['columns'][$table] = false;
+}
 if ($out['storage_configured']) {
     try {
         [$code] = storage_call('GET', 'bucket/' . rawurlencode(storage_bucket()));
@@ -44,6 +73,7 @@ if ($out['storage_configured']) {
     }
 }
 $out['ok'] = !in_array(false, $out['tables'], true)
+    && !in_array(false, $out['columns'], true)
     && $out['sessions_table']
     && $out['storage_configured']
     && $out['storage_bucket'];
