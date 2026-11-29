@@ -55,7 +55,8 @@ function auth_valid_app_url(): bool {
         && is_array($parts)
         && strtolower((string)($parts['scheme'] ?? '')) === 'https'
         && !empty($parts['host'])
-        && !isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment']);
+        && !isset($parts['user']) && !isset($parts['pass'])
+        && !isset($parts['query']) && !isset($parts['fragment']);
 }
 function auth_send_reset_email(string $to, string $token): bool {
     $apiKey = trim((string)getenv('RESEND_API_KEY'));
