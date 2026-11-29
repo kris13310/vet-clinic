@@ -55,51 +55,6 @@ function auth_client_ip(): string {
     $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
     return filter_var($remote, FILTER_VALIDATE_IP) ? $remote : 'unknown';
 }
-function auth_valid_app_url(): bool {
-    $url = rtrim(trim((string)getenv('APP_URL')), '/');
-    $parts = $url !== '' ? parse_url($url) : false;
-    return (bool)filter_var($url, FILTER_VALIDATE_URL)
-        && is_array($parts)
-        && strtolower((string)($parts['scheme'] ?? '')) === 'https'
-        && !empty($parts['host'])
-        && !isset($parts['user']) && !isset($parts['pass'])
-        && !isset($parts['query']) && !isset($parts['fragment']);
-}
-function auth_send_reset_email(string $to, string $token): bool {
-    $apiKey = trim((string)getenv('RESEND_API_KEY'));
-    $from = trim((string)getenv('MAIL_FROM'));
-    $appUrl = rtrim(trim((string)getenv('APP_URL')), '/');
-    $parsedAppUrl = $appUrl !== '' ? parse_url($appUrl) : false;
-    if ($apiKey === '' || $from === '' || !filter_var($appUrl, FILTER_VALIDATE_URL)
-        || !is_array($parsedAppUrl) || strtolower((string)($parsedAppUrl['scheme'] ?? '')) !== 'https'
-        || empty($parsedAppUrl['host']) || isset($parsedAppUrl['user']) || isset($parsedAppUrl['pass'])
-        || isset($parsedAppUrl['query']) || isset($parsedAppUrl['fragment']) || !auth_valid_app_url()) return false;
-    $link = $appUrl . '/#reset-token=' . rawurlencode($token);
-    $payload = json_encode([
-        'from' => $from, 'to' => [$to], 'subject' => 'Reset your VETCARE password',
-        'text' => "A password reset was requested for your VETCARE account.\n\nOpen this link to choose a new password:\n$link\n\nThis link expires in 60 minutes. If you did not request this, ignore this email.",
-        'html' => '<p>A password reset was requested for your VETCARE account.</p><p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Reset your password</a></p><p>This link expires in 60 minutes. If you did not request this, ignore this email.</p>',
-    ], JSON_UNESCAPED_SLASHES);
-    if (!is_string($payload)) return false;
-    if (function_exists('curl_init')) {
-        $ch = curl_init('https://api.resend.com/emails');
-        curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true,
-            CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$apiKey, 'Content-Type: application/json'],
-            CURLOPT_POSTFIELDS=>$payload, CURLOPT_CONNECTTIMEOUT=>8, CURLOPT_TIMEOUT=>15]);
-        $response = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        return is_string($response) && $status >= 200 && $status < 300;
-    }
-    $context = stream_context_create(['http'=>['method'=>'POST',
-        'header'=>"Authorization: Bearer {$apiKey}\r\nContent-Type: application/json\r\n",
-        'content'=>$payload, 'timeout'=>15, 'ignore_errors'=>true]]);
-    $response = @file_get_contents('https://api.resend.com/emails', false, $context);
-    $status = 0;
-    foreach (($http_response_header ?? []) as $header) if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $header, $m)) $status = (int)$m[1];
-    return is_string($response) && $status >= 200 && $status < 300;
-}
-
 $action = (string)($_GET['action'] ?? '');
 if ($action === 'me') {
     $current = $_SESSION['account'] ?? null;
@@ -115,50 +70,12 @@ if ($action === 'logout') {
     session_destroy();
     auth_reply(200, ['success'=>true, 'message'=>'Signed out.']);
 }
-if (!in_array($action, ['register','login','forgot','reset'], true)) auth_reply(400, ['success'=>false, 'message'=>'Unknown authentication action.']);
+if (!in_array($action, ['register','login'], true)) auth_reply(400, ['success'=>false, 'message'=>'Unknown authentication action.']);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') auth_reply(405, ['success'=>false, 'message'=>'Use POST for this action.']);
 $data = auth_input();
 
 try {
     $ipKey = hash('sha256', auth_client_ip());
-    if ($action === 'forgot') {
-        $email = trim((string)($data['email'] ?? ''));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) auth_reply(422, ['success'=>false, 'message'=>'Enter a valid email address.']);
-        if (trim((string)getenv('RESEND_API_KEY')) === '' || trim((string)getenv('MAIL_FROM')) === '' || !auth_valid_app_url()) auth_reply(503, ['success'=>false, 'message'=>'Password recovery email is not configured yet. The clinic administrator must configure RESEND_API_KEY, MAIL_FROM and APP_URL.']);
-        $emailKey = hash('sha256', strtolower($email));
-        if (!auth_rate_limit($pdo, 'forgot-ip:' . $ipKey, 10, 3600) || !auth_rate_limit($pdo, 'forgot-email:' . $emailKey, 3, 3600)) {
-            auth_reply(429, ['success'=>false, 'message'=>'Too many password reset requests. Please try again later.']);
-        }
-        $stmt = $pdo->prepare('SELECT id, email FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
-        $stmt->execute([$email]);
-        $user = $stmt->fetch();
-        if ($user) {
-            $token = bin2hex(random_bytes(32));
-            $tokenHash = hash('sha256', $token);
-            $save = $pdo->prepare("UPDATE users SET password_reset_token_hash = ?, password_reset_expires = now() + interval '60 minutes' WHERE id = ?");
-            $save->execute([$tokenHash, (int)$user['id']]);
-            if (!auth_send_reset_email((string)$user['email'], $token)) {
-                $clear = $pdo->prepare('UPDATE users SET password_reset_token_hash = NULL, password_reset_expires = NULL WHERE id = ? AND password_reset_token_hash = ?');
-                $clear->execute([(int)$user['id'], $tokenHash]);
-                // Keep the same public response for existing and unknown accounts to avoid
-                // exposing whether an email address is registered at the clinic.
-                error_log('VETCARE password reset email delivery failed. Check Resend configuration and sender verification.');
-            }
-        }
-        auth_reply(200, ['success'=>true, 'message'=>'If an account exists for that email, a password reset link has been sent.']);
-    }
-    if ($action === 'reset') {
-        $token = trim((string)($data['token'] ?? ''));
-        $password = (string)($data['password'] ?? '');
-        if (!preg_match('/^[a-f0-9]{64}$/i', $token) || strlen($password) < 8 || strlen($password) > 72) auth_reply(422, ['success'=>false, 'message'=>'Enter a valid reset link and a password between 8 and 72 bytes.']);
-        if (!auth_rate_limit($pdo, 'reset-ip:' . $ipKey, 10, 900)) auth_reply(429, ['success'=>false, 'message'=>'Too many reset attempts. Please try again later.']);
-        $tokenHash = hash('sha256', $token);
-        $stmt = $pdo->prepare("UPDATE users SET password_hash = ?, password_reset_token_hash = NULL, password_reset_expires = NULL, auth_version = auth_version + 1 WHERE password_reset_token_hash = ? AND password_reset_expires > now() RETURNING id");
-        $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $tokenHash]);
-        if (!$stmt->fetchColumn()) auth_reply(400, ['success'=>false, 'message'=>'This password reset link is invalid or has expired. Request a new one.']);
-        auth_reply(200, ['success'=>true, 'message'=>'Your password has been updated. You can now sign in.']);
-    }
-
     $username = trim((string)($data['username'] ?? ''));
     $password = (string)($data['password'] ?? '');
     if ($username === '' || $password === '') auth_reply(422, ['success'=>false, 'message'=>'Enter your username and password.']);
