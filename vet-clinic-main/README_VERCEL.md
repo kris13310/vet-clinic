@@ -15,8 +15,7 @@ supabase/schema.sql          run this once in Supabase
 2. Open **SQL Editor > New query**, paste all of `supabase/schema.sql`, click **Run**.
    It creates the tables, enables RLS, revokes public Data API access, sets default-deny privileges for future tables/sequences, and creates the public `pet-photos` bucket.
 3. If you are upgrading an existing database rather than creating a fresh one, apply the SQL files in `supabase/migrations/` in filename order. The current workflow migrations cover photo cleanup retries, medical report revision history, Returned adoption status, medical-report pet deletion protection, and workflow query indexes. The default-privileges migration is also included for existing projects.
-4. Keep the database password and Supabase service key server-side only; never add them to frontend JavaScript or expose them to the browser.
-3. Click **Connect** (top bar) and copy the **Transaction pooler** details:
+4. Click **Connect** (top bar) and copy the **Transaction pooler** details:
    host, port (6543), database (`postgres`), user (`postgres.<project-ref>`).
 4. **Project Settings > API Keys**: copy the **Project URL** and the **secret key** (the `service_role` key on the "Legacy" tab also works; either is fine).
    This key is a master secret: only paste it into Vercel, never into code, GitHub or the browser.
