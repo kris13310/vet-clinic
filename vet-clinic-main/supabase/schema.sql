@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS adoption_records (
   age           VARCHAR(40),
   gender        VARCHAR(20),
   health_status VARCHAR(80) DEFAULT 'Unknown',
-  status        VARCHAR(10) NOT NULL DEFAULT 'Available' CHECK (status IN ('Available','Pending','Adopted')),
+  status        VARCHAR(10) NOT NULL DEFAULT 'Available' CHECK (status IN ('Available','Pending','Adopted','Returned')),
   reason        TEXT,
   adopter_name  VARCHAR(120),
   adopted_at    DATE,

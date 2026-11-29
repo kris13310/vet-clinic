@@ -177,7 +177,31 @@ try {
                 throw $ex;
             }
         }
-        // Adoption status is changed only by adoption_applications.php after an application review.
+        if ($action === 'status') {
+            if (($account['role'] ?? '') !== 'Administrator') rec_fail('Only an administrator can change adoption status.', 403);
+            $newStatus = (string)($in['status'] ?? '');
+            if ($newStatus !== 'Returned') rec_fail('Choose a valid adoption status change.', 422);
+            $pdo->beginTransaction();
+            try {
+                $q = $pdo->prepare('SELECT id,pet_name,status FROM adoption_records WHERE id=? FOR UPDATE');
+                $q->execute([$id]); $listing = $q->fetch();
+                if (!$listing) { $pdo->rollBack(); rec_fail('Adoption listing not found.', 404); }
+                if ($listing['status'] !== 'Adopted') { $pdo->rollBack(); rec_fail('Only an adopted pet can be marked as returned.', 409); }
+                $pdo->prepare("UPDATE adoption_records SET status='Returned',adopter_name=NULL,adopted_at=NULL WHERE id=?")->execute([$id]);
+                $approved = $pdo->prepare("SELECT user_id FROM adoption_applications WHERE adoption_id=? AND status='Approved' ORDER BY reviewed_at DESC NULLS LAST LIMIT 1");
+                $approved->execute([$id]); $formerOwner = $approved->fetchColumn();
+                if ($formerOwner) {
+                    $pdo->prepare("INSERT INTO notifications (user_id,appointment_id,type,title,message,is_read,created_at) VALUES (?,NULL,'adoption_returned','Adoption status updated',?,0,?)")
+                        ->execute([(int)$formerOwner, 'The clinic has recorded that '.$listing['pet_name'].' was returned. Please contact the clinic if you need assistance.', date('Y-m-d H:i:s')]);
+                }
+                $pdo->commit();
+                rec_reply(200, ['success'=>true,'message'=>'Pet marked as returned to the clinic. It is available for new adoption applications.']);
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $e;
+            }
+        }
+        // Adoption listings with application history cannot be deleted.
         if ($action === 'delete') {
             $e = $pdo->prepare('SELECT photo_path FROM adoption_records WHERE id=?'); $e->execute([$id]); $listing = $e->fetch();
             if (!$listing) rec_fail('Adoption record not found.', 404);

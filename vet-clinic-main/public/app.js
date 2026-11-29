@@ -1083,6 +1083,7 @@ function pAdopt() {
     ["Available", "g"],
     ["Pending", "y"],
     ["Adopted", "b"],
+    ["Returned", "c"],
   ];
   const rows = D.adoption
     .map((a, i) => ({ ...a, i }))
@@ -1095,12 +1096,15 @@ function pAdopt() {
             .toLowerCase()
             .includes(q)),
     );
+  const appRole = (state.account && state.account.role) || "";
   const primary = (a) =>
     a.status === "Available"
       ? '<span class="mu">Open for owner applications</span>'
       : a.status === "Pending"
         ? '<span class="mu">Application under review</span>'
-        : '<button class="btn" disabled>Adopted ✓</button>';
+        : a.status === "Adopted"
+          ? '<button class="btn" disabled>Adopted ✓</button>' + (appRole === "Administrator" ? '<button class="btn ghost" data-act="adoption-return" data-i="' + a.id + '">Mark Returned</button>' : '')
+          : '<span class="mu">Returned to clinic · open for applications</span>';
   const allApps = D.adoptionApplications || [];
   const applicationHtml = allApps.map(a => '<article class="card" style="margin:10px 0;padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(a.pet_name) + '</b><span class="tag">' + esc(a.status) + '</span></div><p class="mu">' + esc(a.applicant_name) + ' · ' + esc(a.email) + ' · ' + esc(a.phone) + '</p><p>' + esc(a.address) + '</p><p>' + esc(a.message || 'No additional message.') + '</p>' + (a.staff_notes ? '<p><b>Clinic note:</b> ' + esc(a.staff_notes) + '</p>' : '') + (a.status === 'Pending' ? '<button class="btn" data-act="adoption-review" data-k="Approved" data-i="' + a.id + '">Approve</button> <button class="btn red" data-act="adoption-review" data-k="Rejected" data-i="' + a.id + '">Reject</button>' : '') + '</article>').join("") || '<div class="card">' + empty("No adoption applications yet.") + '</div>';
   $("#content").innerHTML = `
@@ -1564,6 +1568,11 @@ function act(a, k, i) {
   else if (a === "view") detail(k, i);
   else if (a === "del") remove(k, i);
   else if (a === "adoption-review") { reviewAdoptionApplication(i, k); }
+  else if (a === "adoption-return") {
+    if (confirm("Mark this adopted pet as returned to the clinic? It will become available for new adoption applications.")) {
+      recordRequest("adoption", "status", {id:i,status:"Returned"}).then(async r => { await loadRecordsFromDatabase(); toast(r.message); refresh(); }).catch(e => alert(e.message));
+    }
+  }
   else if (a === "logout") {
     const m = modal(`<div class="logout-confirm-dialog">
       <div class="logout-confirm-icon" aria-hidden="true">↪</div>
