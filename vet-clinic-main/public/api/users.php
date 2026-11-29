@@ -10,14 +10,12 @@ function respond(int $status, array $body): never {
     exit;
 }
 
-// Accept common session shapes used by PHP authentication handlers.
-$sessionUser = $_SESSION['user'] ?? $_SESSION['account'] ?? [];
-if (!is_array($sessionUser)) $sessionUser = [];
-$role = (string)($sessionUser['role'] ?? $_SESSION['role'] ?? '');
-$loggedIn = !empty($_SESSION['user_id']) || !empty($_SESSION['userID']) || !empty($_SESSION['logged_in']) || !empty($sessionUser['id']) || !empty($sessionUser['user_id']) || !empty($sessionUser['username']);
-if (!$loggedIn) respond(401, ['success'=>false, 'message'=>'Please sign in again.']);
+// Only the current, database-revalidated authentication session is accepted.
+$sessionUser = $_SESSION['account'] ?? null;
+if (!is_array($sessionUser) || empty($sessionUser['id'])) respond(401, ['success'=>false, 'message'=>'Please sign in again.']);
+$role = (string)($sessionUser['role'] ?? '');
 if ($role !== 'Administrator') respond(403, ['success'=>false, 'message'=>'Only administrators can manage registered users.']);
-$meId = (int)($sessionUser['id'] ?? $_SESSION['user_id'] ?? $_SESSION['userID'] ?? 0);
+$meId = (int)$sessionUser['id'];
 
 const STAFF_ROLES = ['Veterinarian', 'Veterinary Staff'];
 
